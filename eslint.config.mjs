@@ -6,6 +6,7 @@ import ts from "typescript-eslint";
 export default defineConfig([
   globalIgnores([
     "**/node_modules/**",
+    "packages/*/dist/**",
     "**/.next/**",
     "**/.medusa/**",
     "**/.source/**",
@@ -26,7 +27,7 @@ export default defineConfig([
     },
   },
   {
-    files: ["apps/**/*.{ts,tsx}"],
+    files: ["{apps,packages}/**/*.{ts,tsx,mts}"],
     extends: [ts.configs.recommended],
   },
   {

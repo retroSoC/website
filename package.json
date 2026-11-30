@@ -10,12 +10,19 @@
   "packageManager": "pnpm@11.29.0",
   "scripts": {
     "doctor": "pnpm list -r --depth=-1 --json | node scripts/doctor.mjs",
-    "dev:web": "pnpm --filter @retrosoc/storefront dev",
-    "verify:fast": "pnpm format:check && pnpm lint && pnpm -r typecheck && node scripts/markdown-links.mjs",
+    "dev:web": "pnpm build:contracts && pnpm --filter @retrosoc/storefront dev",
+    "verify:fast": "pnpm build:contracts && pnpm format:check && pnpm lint && pnpm -r typecheck && pnpm test:unit && node scripts/markdown-links.mjs",
     "format:check": "prettier --check .",
     "lint": "eslint .",
-    "build": "pnpm --filter @retrosoc/storefront build && pnpm --filter @retrosoc/backend build",
-    "smoke:web": "node scripts/smoke-web.mjs"
+    "build": "pnpm -r --workspace-concurrency=1 run build",
+    "smoke:web": "node scripts/smoke-web.mjs",
+    "build:contracts": "pnpm --filter @retrosoc/contracts build",
+    "dev": "pnpm build:contracts && node scripts/dev-fixture.mjs",
+    "test:unit": "node --test tests/*.test.mjs",
+    "verify:docs": "prettier --check \"**/*.{md,mdx}\" \".github/ISSUE_TEMPLATE/*\" && node scripts/markdown-links.mjs",
+    "build:web": "pnpm --filter @retrosoc/storefront... run build",
+    "build:backend": "pnpm --filter @retrosoc/backend... run build",
+    "smoke:event": "node scripts/smoke-event.mjs"
   },
   "devDependencies": {
     "@eslint/js": "9.39.4",

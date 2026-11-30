@@ -10,7 +10,8 @@
     "@medusajs/admin-sdk": "2.23.1",
     "@medusajs/cli": "2.23.1",
     "@medusajs/framework": "2.23.1",
-    "@medusajs/medusa": "2.23.1"
+    "@medusajs/medusa": "2.23.1",
+    "@retrosoc/contracts": "workspace:*"
   },
   "devDependencies": {
     "@swc/core": "1.16.22",

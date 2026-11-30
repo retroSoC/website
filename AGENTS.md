@@ -2,9 +2,9 @@
 
 Keep repository content, code comments, issues, commits and pull requests in English. Read the [README](README.md) for current commands. Use the [technical plan](docs/plans/website-v3.en.md) and its [acceptance criteria](docs/plans/website-v3.en.md#launch-acceptance) to define the expected outcome.
 
-The Next.js storefront owns public pages and documentation. Consult the installed Next.js documentation in the storefront package for version-specific APIs. Public MDX lives in `content/docs/en`. Medusa owns commerce code in `apps/backend`. Keep hardware claims tied to the revision that supports them. The [engineering proposal](docs/engineering/agent-workflow-proposal.md) records later integration work.
+The Next.js storefront owns public pages and documentation. Consult the installed Next.js documentation in the storefront package for version-specific APIs. Public MDX lives in `content/docs/en`. The versioned catalog and event contracts live in `packages/contracts`. Keep fixture data server-side and validate its environment before initialization. Medusa owns commerce code in `apps/backend`. Keep hardware claims tied to the revision that supports them. The [engineering proposal](docs/engineering/agent-workflow-proposal.md) records later integration work.
 
-Use one short-lived branch per reviewable change. Use a separate worktree for simultaneous edits. Run `pnpm run doctor`, `pnpm verify:fast`, `pnpm build` and `pnpm smoke:web` for bootstrap or dependency changes. Report the exact commands, results, outstanding cases and recovery implications in the PR.
+Use one short-lived branch per reviewable change. Use a separate worktree for simultaneous edits. Run `pnpm run doctor`, `pnpm verify:fast`, `pnpm build`, `pnpm smoke:web` and `pnpm smoke:event` for shared contract, bootstrap or dependency changes. Report the exact commands, results, outstanding cases and recovery implications in the PR.
 
 ## Finish a merged task
 

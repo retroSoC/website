@@ -14,6 +14,10 @@ pnpm dev:web
 
 Open [the English homepage](http://localhost:3000/en) or [hardware documentation](http://localhost:3000/en/docs). Both work without Docker, database access or cloud credentials. Edit pages in `apps/storefront` and public documentation in `content/docs/en`.
 
+## Preview the fixture catalog
+
+Run `pnpm run doctor --profile=fixture`, then `pnpm run dev --profile=fixture --port=3101`. Open [/en/preview/catalog](http://127.0.0.1:3101/en/preview/catalog) to switch between the US and Singapore test markets. The read-only API accepts `GET /api/catalog?lang=en&market=us`. Normal website mode keeps both entry points closed.
+
 ## Verify a change
 
 | Command            | Result                                                                                                                          |
@@ -23,7 +27,7 @@ Open [the English homepage](http://localhost:3000/en) or [hardware documentation
 | `pnpm build`       | Creates the Next.js production build and the Medusa application under `apps/backend/.medusa/server`.                            |
 | `pnpm smoke:web`   | Starts the built storefront on an available loopback port, checks the redirect, homepage, docs and missing page, then stops it. |
 
-GitHub Actions runs these checks on pull requests to `main`. See the [dependency matrix](docs/engineering/dependency-matrix.md) for pinned versions, license information and validation scope. Commerce runtime, identity, transactions and deployment are later milestones.
+GitHub Actions selects checks from the full PR diff. The required-check candidate `PR verification` reports the outcome of the selected jobs. See the [dependency matrix](docs/engineering/dependency-matrix.md) for pinned versions, license information and validation scope. Run `pnpm smoke:event` after the backend build to check the compiled event producer against the storefront consumer. Commerce runtime, identity, transactions and deployment are later milestones.
 
 ## Project documents
 
