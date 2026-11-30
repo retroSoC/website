@@ -37,7 +37,7 @@ const items = [
 export function createFixtureReader(namespace: string) {
   return (query: CatalogQuery): CatalogV1 =>
     catalogV1.parse({
-      version: 2,
+      version: 1,
       ...query,
       items: items.map((item) => ({
         productId: namespace + ":" + item.key,
