@@ -31,5 +31,3 @@ GitHub Actions runs these checks on pull requests to `main`. See the [dependency
 - [Agent-centered engineering workflow](docs/engineering/agent-workflow-proposal.md)
 - [Contributor and agent instructions](AGENTS.md)
 - [Apache License 2.0](LICENSE)
-
-[CI link probe](docs/engineering/intentional-missing-target.md)
