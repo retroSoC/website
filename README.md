@@ -16,7 +16,7 @@ Open [the English homepage](http://localhost:3000/en) or [hardware documentation
 
 ## Preview the fixture catalog
 
-Run `pnpm run doctor --profile=fixture`, then `pnpm run dev --profile=fixture --port=3101`. Open [/en/preview/catalog](http://127.0.0.1:3101/en/preview/catalog) to switch between the US and Singapore test markets. The read-only API accepts `GET /api/catalog?lang=en&market=us`. Normal website mode keeps both entry points closed.
+Run `pnpm run doctor --profile=fixture`, then `pnpm run dev --profile=fixture --port=3101`. Open [/en/preview/catalog](http://127.0.0.1:3101/en/preview/catalog) to switch between the US and Singapore test markets. The read-only API accepts `GET /api/catalog?lang=en&market=us`. Normal website mode keeps both entry points closed. See the [fixture development guide](docs/engineering/fixture-development-guide.md) for market examples, parallel worktrees and environment diagnostics.
 
 ## Verify a change
 
@@ -27,7 +27,7 @@ Run `pnpm run doctor --profile=fixture`, then `pnpm run dev --profile=fixture --
 | `pnpm build`       | Creates the Next.js production build and the Medusa application under `apps/backend/.medusa/server`.                            |
 | `pnpm smoke:web`   | Starts the built storefront on an available loopback port, checks the redirect, homepage, docs and missing page, then stops it. |
 
-GitHub Actions selects checks from the full PR diff. The required-check candidate `PR verification` reports the outcome of the selected jobs. See the [dependency matrix](docs/engineering/dependency-matrix.md) for pinned versions, license information and validation scope. Run `pnpm smoke:event` after the backend build to check the compiled event producer against the storefront consumer. Commerce runtime, identity, transactions and deployment are later milestones.
+GitHub Actions selects checks from the full PR diff. An up-to-date PR targeting `main` must pass the GitHub Actions `PR verification` check. See the [dependency matrix](docs/engineering/dependency-matrix.md) for pinned versions, license information and validation scope. Run `pnpm smoke:event` after the backend build to check the compiled event producer against the storefront consumer. Commerce runtime, identity, transactions and deployment are later milestones.
 
 ## Project documents
 
