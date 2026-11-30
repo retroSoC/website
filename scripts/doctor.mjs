@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import process from "node:process";
+import { json } from "node:stream/consumers";
 
 const root = JSON.parse(readFileSync("package.json", "utf8"));
 const expectedNode = readFileSync(".node-version", "utf8").trim();
@@ -26,7 +27,7 @@ check("pnpm", expectedPnpm, actualPnpm);
 check("Root lockfile present", true, existsSync("pnpm-lock.yaml"));
 
 // Read pnpm's actual workspace membership, including its path filters.
-const packages = JSON.parse(readFileSync(0, "utf8"));
+const packages = await json(process.stdin);
 for (const app of ["storefront", "backend"]) {
   const directory = resolve("apps", app);
   const member = packages.find((entry) => resolve(entry.path) === directory);
