@@ -29,10 +29,10 @@ function pathScope(path) {
   )
     return "docs";
   if (
-    /(?:^|\/)(?:package\.json|tsconfig[^/]*\.json|\.env[^/]*|medusa-config\.ts)$/.test(
+    /(?:^|\/)(?:package\.json|pnpm-lock\.yaml|package-lock\.json|yarn\.lock|pnpm-workspace\.yaml|tsconfig[^/]*\.json|\.env[^/]*|medusa-config\.ts)$/.test(
       path,
     ) ||
-    /(?:^|[/_.-])(?:payments?|checkout|carts?|orders?|refunds?|inventory|stock|auth|sessions?|migrations?|transactions?|environment|policy|credentials)(?:$|[/_.-])/i.test(
+    /(?:^|[/_.-])(?:payments?|checkout|carts?|orders?|refunds?|inventory|stock|auth|sessions?|migrations?|transactions?|env|environment|bindings?|policy|credentials)(?:$|[/_.-])/i.test(
       path,
     ) ||
     [
@@ -41,9 +41,14 @@ function pathScope(path) {
     ].includes(path)
   )
     return "full";
-  if (path.startsWith("apps/storefront/") || /^content\/.+\.mdx?$/.test(path))
+  if (
+    /^apps\/storefront\/(?:src\/|public\/|components\.json$|postcss\.config\.mjs$)/.test(
+      path,
+    ) ||
+    /^content\/.+\.mdx?$/.test(path)
+  )
     return "web";
-  if (path.startsWith("apps/backend/")) return "backend";
+  if (path.startsWith("apps/backend/src/")) return "backend";
   return "full";
 }
 

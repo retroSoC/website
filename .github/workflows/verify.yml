@@ -65,7 +65,7 @@ jobs:
   backend:
     name: Backend build and event smoke
     needs: plan
-    if: ${{ false }}
+    if: needs.plan.outputs.scope == 'backend' || needs.plan.outputs.scope == 'full'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
