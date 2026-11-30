@@ -1,0 +1,50 @@
+# Bootstrap dependency matrix
+
+The root `pnpm-lock.yaml` pins the complete graph. These are the direct choices for the first website build. The workflow uses the same Node and pnpm versions as local development. The website plans, hardware source and website code have independent revisions.
+
+| Component                                | Pin                                                   | License and upstream                                                                                                                                                                                 | Compatibility constraint                                                                                                                                                                                                                 |
+| ---------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node.js / pnpm                           | 24.22.3 / 11.29.0                                     | [Node license and bundled notices](https://github.com/nodejs/node/blob/v24.22.3/LICENSE), [pnpm MIT](https://github.com/pnpm/pnpm/blob/v11.29.0/LICENSE)                                             | Node 24 LTS satisfies the app engines. The root `packageManager` and `.node-version` select the binaries.                                                                                                                                |
+| Next.js / React / React DOM              | 16.4.6 / 19.3.1 / 19.3.1                              | [Next.js MIT](https://github.com/vercel/next.js), [React MIT](https://github.com/facebook/react)                                                                                                     | App Router with matching React and React DOM. Generate Next route types before checking the storefront.                                                                                                                                  |
+| Tailwind CSS / PostCSS integration       | 4.3.5 / 4.3.5                                         | [MIT](https://github.com/tailwindlabs/tailwindcss)                                                                                                                                                   | A single stylesheet imports Tailwind, the Fumadocs shadcn theme bridge and its preset.                                                                                                                                                   |
+| shadcn CLI / Base UI                     | 4.23.1 / 1.9.0                                        | [shadcn MIT](https://github.com/shadcn-ui/ui), [Base UI MIT](https://github.com/mui/base-ui)                                                                                                         | Generate the local Accordion from the Base UI registry. Keep its source in the storefront.                                                                                                                                               |
+| Fumadocs Core / UI / MDX                 | 16.19.8 / 16.19.8 / 15.6.4                            | [Fumadocs MIT](https://github.com/fuma-nama/fumadocs)                                                                                                                                                | `fumadocs-ui` aliases `@fumadocs/base-ui`. Its exact Core peer is 16.19.8. MDX accepts Core ^16.18.3 and Next 16.                                                                                                                        |
+| Medusa API, framework, CLI and Admin SDK | 2.23.1                                                | [Medusa release license](https://github.com/medusajs/medusa/blob/c2e715d7ee2aafae72bf7d4866b8795536e968c5/LICENSE)                                                                                   | API requires the matching framework, which requires the matching CLI. The published Node minimum is 22.22.0. The Admin SDK manifest omits a license field. Upstream distinguishes MIT core and separately licensed Enterprise materials. |
+| TypeScript / ESLint / Prettier           | 6.0.3 / 9.39.4 / 3.10.1                               | [TypeScript Apache-2.0](https://github.com/microsoft/TypeScript), [ESLint MIT](https://github.com/eslint/eslint), [Prettier MIT](https://github.com/prettier/prettier)                               | The React ESLint plugin in the Next configuration declares support through ESLint 9. Review an upgrade with that peer.                                                                                                                   |
+| Component utilities and icons            | clsx 2.1.1, tailwind-merge 3.7.1, lucide-react 1.84.0 | [clsx MIT](https://github.com/lukeed/clsx), [tailwind-merge MIT](https://github.com/dcastil/tailwind-merge), [Lucide ISC and icon notices](https://github.com/lucide-icons/lucide/blob/main/LICENSE) | Base UI and Lucide accept the selected React release.                                                                                                                                                                                    |
+
+Use `pnpm run doctor` for project checks. The bare `pnpm doctor` invokes pnpm 11.29.0's built-in installation diagnostics. The workspace keeps required peer checks enabled. Its public hoist patterns follow [Medusa's monorepo instructions](https://docs.medusajs.com/learn/configurations/pnpm). pnpm records exact release-age exceptions for the two matched Fumadocs packages. Native build decisions are explicit in the workspace configuration.
+
+## Build evidence
+
+BUILD-01 covers a frozen install, environment checks, formatting, ESLint, TypeScript, documentation links, both production builds and HTTP checks on the built storefront. On Windows x64, Next.js produced the static home and MDX routes, and Medusa produced `medusa-config.js` and the Admin bundle under `.medusa/server`. The Medusa development build loads TypeScript configuration through `ts-node` 10.9.2. The production HTTP smoke passed for the root redirect, both pages and the missing-document 404. Local keyboard testing in Edge verified Enter to expand, Space to collapse, navigation to the docs and direct reload. The implementing PR links the GitHub Actions runs. Medusa database connectivity, migrations, payment and Worker operation belong to the integration milestones.
+
+The homepage wafer is an original conceptual illustration generated for this site. Product and publication descriptions in the MDX page link to the reviewed retroSoC source snapshot.
+
+## Vendored Accordion notice
+
+The generated shadcn/ui component carries the upstream license below.
+
+```text
+MIT License
+
+Copyright (c) 2023 shadcn
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

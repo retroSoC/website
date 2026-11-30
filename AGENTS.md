@@ -1,0 +1,15 @@
+# Working in retroSoC/website
+
+Keep repository content, code comments, issues, commits and pull requests in English. Read the [README](README.md) for current commands. Use the [technical plan](docs/plans/website-v3.en.md) and its [acceptance criteria](docs/plans/website-v3.en.md#launch-acceptance) to define the expected outcome.
+
+The Next.js storefront owns public pages and documentation. Consult the installed Next.js documentation in the storefront package for version-specific APIs. Public MDX lives in `content/docs/en`. Medusa owns commerce code in `apps/backend`. Keep hardware claims tied to the revision that supports them. The [engineering proposal](docs/engineering/agent-workflow-proposal.md) records later integration work.
+
+Use one short-lived branch per reviewable change. Use a separate worktree for simultaneous edits. Run `pnpm run doctor`, `pnpm verify:fast`, `pnpm build` and `pnpm smoke:web` for bootstrap or dependency changes. Report the exact commands, results, outstanding cases and recovery implications in the PR.
+
+## Finish a merged task
+
+1. Use `gh pr view` to confirm the PR was merged into `main`. Record its final head SHA, branch and merge commit. Fetch and fast-forward local `main`, then verify that the merge commit is an ancestor of it.
+2. Check the remote topic ref with `git ls-remote --heads`. If present, delete only its expected SHA using `git push --force-with-lease=refs/heads/<topic>:<head-sha> origin :refs/heads/<topic>`. Preserve branches with newer work.
+3. From the main checkout, inspect linked task worktrees, including untracked and local-only material. Hand off any remaining work before removing each clean task worktree with `git worktree remove`.
+4. Verify the local topic still points to the final PR head. Delete it with `git branch -d`. After a squash, `git branch -D` is appropriate only for that verified merged branch with no additional work.
+5. Confirm the topic is absent with `git ls-remote --heads origin refs/heads/<topic>` and `git branch --list <topic>`. Confirm `git worktree list` contains no worktree for the completed task. Report the merge and cleanup together.
