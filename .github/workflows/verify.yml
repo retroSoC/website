@@ -11,23 +11,81 @@ concurrency:
   group: verify-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+  MEDUSA_DISABLE_TELEMETRY: "1"
+
 jobs:
-  verify:
-    name: PR verification
+  plan:
+    name: Select checks
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    env:
-      NEXT_TELEMETRY_DISABLED: "1"
-      MEDUSA_DISABLE_TELEMETRY: "1"
+    timeout-minutes: 5
+    outputs:
+      scope: ${{ steps.diff.outputs.scope }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm run doctor
-      - run: pnpm verify:fast
-      - run: pnpm build
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/ci/check-plan.mjs
+
+  quality:
+    name: Source checks
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-workspace
+        with:
+          docs-only: ${{ needs.plan.outputs.scope == 'docs' }}
+      - if: needs.plan.outputs.scope == 'docs'
+        run: pnpm verify:docs
+      - if: needs.plan.outputs.scope != 'docs'
+        run: pnpm run doctor --profile=fixture
+      - if: needs.plan.outputs.scope != 'docs'
+        run: pnpm verify:fast
+
+  web:
+    name: Storefront build and HTTP smoke
+    needs: plan
+    if: needs.plan.outputs.scope == 'web' || needs.plan.outputs.scope == 'full'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-workspace
+      - run: pnpm build:web
       - run: pnpm smoke:web
+
+  backend:
+    name: Backend build and event smoke
+    needs: plan
+    if: needs.plan.outputs.scope == 'backend' || needs.plan.outputs.scope == 'full'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-workspace
+      - run: pnpm build:backend
+      - run: pnpm smoke:event
+
+  verify:
+    name: PR verification
+    if: always()
+    needs: [plan, quality, web, backend]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - env:
+          SCOPE: ${{ needs.plan.outputs.scope }}
+          PLAN_RESULT: ${{ needs.plan.result }}
+          QUALITY_RESULT: ${{ needs.quality.result }}
+          WEB_RESULT: ${{ needs.web.result }}
+          BACKEND_RESULT: ${{ needs.backend.result }}
+        run: node scripts/ci/verification.mjs

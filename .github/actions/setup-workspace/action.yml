@@ -1,0 +1,20 @@
+name: Set up the website workspace
+description: Install the pinned toolchain and the dependencies for the selected checks.
+inputs:
+  docs-only:
+    description: Install only the root documentation tooling.
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version-file: .node-version
+        package-manager-cache: false
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+    - if: inputs.docs-only == 'true'
+      shell: bash
+      run: pnpm --filter retrosoc-website install --frozen-lockfile
+    - if: inputs.docs-only != 'true'
+      shell: bash
+      run: pnpm install --frozen-lockfile

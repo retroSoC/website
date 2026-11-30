@@ -15,6 +15,8 @@ The root `pnpm-lock.yaml` pins the complete graph. These are the direct choices 
 
 Use `pnpm run doctor` for project checks. The bare `pnpm doctor` invokes pnpm 11.29.0's built-in installation diagnostics. The workspace keeps required peer checks enabled. Its public hoist patterns follow [Medusa's monorepo instructions](https://docs.medusajs.com/learn/configurations/pnpm). pnpm records exact release-age exceptions for the two matched Fumadocs packages. Native build decisions are explicit in the workspace configuration.
 
+The shared contracts workspace directly pins [Zod 4.6.7 (MIT)](https://github.com/colinhacks/zod). Both applications resolve its compiled CommonJS entry and TypeScript declarations through `workspace:*`. The storefront uses `@next/env` 16.4.6 (MIT) for the same environment loading as Next, and `server-only` 0.0.1 (MIT) to keep its catalog reader on the server.
+
 ## Build evidence
 
 BUILD-01 covers a frozen install, environment checks, formatting, ESLint, TypeScript, documentation links, both production builds and HTTP checks on the built storefront. On Windows x64, Next.js produced the static home and MDX routes, and Medusa produced `medusa-config.js` and the Admin bundle under `.medusa/server`. The Medusa development build loads TypeScript configuration through `ts-node` 10.9.2. The production HTTP smoke passed for the root redirect, both pages and the missing-document 404. Local keyboard testing in Edge verified Enter to expand, Space to collapse, navigation to the docs and direct reload. The implementing PR links the GitHub Actions runs. Medusa database connectivity, migrations, payment and Worker operation belong to the integration milestones.
