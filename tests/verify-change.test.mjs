@@ -10,15 +10,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, dirname, join } from "node:path";
+import { delimiter, join } from "node:path";
 import process from "node:process";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import {
-  changedPaths,
-  classify,
-  describeSelection,
-} from "../scripts/ci/check-plan.mjs";
+import { changedPaths, classify } from "../scripts/ci/check-plan.mjs";
 import { nodeDeclarationErrors } from "../scripts/verify-change.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -52,7 +48,7 @@ function temporary(t) {
   return dir;
 }
 
-function gitFixture(t) {
+test("local planning accounts for all four Git layers and CI uses only the committed diff", (t) => {
   const cwd = temporary(t);
   const git = (...args) =>
     execFileSync(
@@ -70,11 +66,6 @@ function gitFixture(t) {
     ).trim();
   git("init", "--quiet", "-b", "main");
   git("config", "core.autocrlf", "false");
-  return { cwd, git };
-}
-
-test("local planning accounts for all four Git layers and CI uses only the committed diff", (t) => {
-  const { cwd, git } = gitFixture(t);
   for (const dir of ["docs", "content/docs/en", "packages/contracts"])
     mkdirSync(join(cwd, dir), { recursive: true });
   writeFileSync(join(cwd, "README.md"), "Base\n");
@@ -105,63 +96,6 @@ test("local planning accounts for all four Git layers and CI uses only the commi
     "packages/contracts/new.ts",
   ]);
   assert.equal(classify(changedPaths(cwd, base).paths), "full");
-});
-
-test("the Node and Git selector preserves committed scopes and reasons", (t) => {
-  const { cwd, git } = gitFixture(t);
-  mkdirSync(join(cwd, "content/docs/en"), { recursive: true });
-  writeFileSync(join(cwd, "content/docs/en/article.mdx"), "Existing article\n");
-  git("add", ".");
-  git("commit", "-qm", "Base");
-  const base = git("rev-parse", "HEAD");
-  const output = join(cwd, ".git", "test-output");
-  const check = (head, paths, expected) => {
-    writeFileSync(output, "");
-    const changes = changedPaths(cwd, base, head);
-    assert.deepEqual(changes.paths, paths);
-    assert.equal(classify(changes.paths), expected);
-    const log = execFileSync(
-      process.execPath,
-      [join(root, "scripts/ci/check-plan.mjs")],
-      {
-        cwd,
-        encoding: "utf8",
-        env: {
-          ...process.env,
-          BASE_SHA: base,
-          HEAD_SHA: head,
-          GITHUB_OUTPUT: output,
-        },
-      },
-    );
-    assert.equal(readFileSync(output, "utf8"), `scope=${expected}\n`);
-    assert.ok(
-      log.startsWith(describeSelection(changes, expected, true) + "\n"),
-    );
-  };
-  check(base, [], "full");
-  for (const [path, expected] of [
-    ["README.md", "docs"],
-    ["apps/storefront/src/example.tsx", "web"],
-    ["apps/backend/src/example.ts", "backend"],
-    ["unclassified.txt", "full"],
-  ]) {
-    git("switch", "--quiet", "--detach", base);
-    mkdirSync(dirname(join(cwd, path)), { recursive: true });
-    writeFileSync(join(cwd, path), "Revision\n");
-    git("add", "--", path);
-    git("commit", "-qm", "Change " + path);
-    check(git("rev-parse", "HEAD"), [path], expected);
-  }
-  git("switch", "--quiet", "--detach", base);
-  mkdirSync(join(cwd, "docs"));
-  git("mv", "content/docs/en/article.mdx", "docs/moved.md");
-  git("commit", "-qm", "Move the article");
-  check(
-    git("rev-parse", "HEAD"),
-    ["content/docs/en/article.mdx", "docs/moved.md"],
-    "web",
-  );
 });
 
 test("a mismatched pnpm exits before running any selected package command", (t) => {

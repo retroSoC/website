@@ -14,7 +14,7 @@ import {
   changedPaths,
   classify,
   commandsFor,
-  describeSelection,
+  pathScope,
 } from "./ci/check-plan.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -174,7 +174,26 @@ function main() {
       );
     }
     scope = classify(changes.paths);
-    console.log(describeSelection(changes, scope, values.head !== undefined));
+    console.log(
+      "Merge base " +
+        changes.mergeBase +
+        ", head " +
+        changes.head +
+        (values.head
+          ? " (committed PR diff)"
+          : " (including local index, working tree and untracked files)"),
+    );
+    for (const file of changes.paths)
+      console.log("  " + pathScope(file) + "  " + JSON.stringify(file));
+    if (!changes.paths.length)
+      console.log("  Empty diff selects full verification.");
+    else if (scope === "full") {
+      console.log(
+        changes.paths.some((file) => pathScope(file) === "full")
+          ? "Full verification includes shared, sensitive and unclassified paths."
+          : "Changes span both storefront and backend.",
+      );
+    }
   }
   const jobs = commandsFor(scope);
   let commands;

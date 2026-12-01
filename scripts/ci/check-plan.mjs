@@ -65,30 +65,6 @@ export function classify(paths) {
   return "docs";
 }
 
-export function describeSelection(
-  { mergeBase, head, paths },
-  scope,
-  committed,
-) {
-  const mode = committed
-    ? "committed PR diff"
-    : "including local index, working tree and untracked files";
-  const lines = [
-    `Merge base ${mergeBase}, head ${head} (${mode})`,
-    ...paths.map((file) => `  ${pathScope(file)}  ${JSON.stringify(file)}`),
-  ];
-  if (!paths.length) {
-    lines.push("Empty diff selects full verification.");
-  } else if (scope === "full") {
-    lines.push(
-      paths.some((file) => pathScope(file) === "full")
-        ? "Full verification includes shared, sensitive and unclassified paths."
-        : "Changes span both storefront and backend.",
-    );
-  }
-  return lines.join("\n");
-}
-
 export function changedPaths(cwd, baseRef, headRef) {
   function git(...args) {
     return execFileSync("git", args, {
@@ -145,11 +121,8 @@ if (
   const { BASE_SHA, HEAD_SHA, GITHUB_OUTPUT } = process.env;
   if (![BASE_SHA, HEAD_SHA].every((sha) => /^[0-9a-f]{40}$/.test(sha ?? "")))
     throw new Error("Expected base and head commit SHAs");
-  const changes = changedPaths(process.cwd(), BASE_SHA, HEAD_SHA);
-  const scope = classify(changes.paths);
-  console.log(describeSelection(changes, scope, true));
-  console.log(
-    `Selected ${scope} checks for ${changes.paths.length} changed paths.`,
-  );
+  const { paths } = changedPaths(process.cwd(), BASE_SHA, HEAD_SHA);
+  const scope = classify(paths);
+  console.log(`Selected ${scope} checks for ${paths.length} changed paths.`);
   appendFileSync(GITHUB_OUTPUT, `scope=${scope}\n`);
 }
