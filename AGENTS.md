@@ -6,7 +6,7 @@ The Next.js storefront owns public pages and documentation. Consult the installe
 
 Use one short-lived branch per reviewable change. Use a separate worktree for simultaneous edits. Run `pnpm run doctor`, `pnpm verify:fast`, `pnpm build`, `pnpm smoke:web` and `pnpm smoke:event` for shared contract, bootstrap or dependency changes. Report the exact commands, results, outstanding cases and recovery implications in the PR.
 
-Give each task an owner, a base SHA, write paths and an observable acceptance condition in the [task card](.github/ISSUE_TEMPLATE/task.md). Assign one writer per shared contract, lockfile or CI selector. Independent read-only checks may run alongside implementation. Use the [verification skill](.agents/skills/verify-website-change/SKILL.md) to select checks and hand off evidence.
+Use the [engineering workflow](docs/engineering/agent-workflow.md#task-cards-and-handoffs) to record each task in its PR or tracking issue. Give it an owner, authorized actions, a base SHA, write paths and an observable acceptance condition. Assign one writer per shared contract, lockfile or CI selector. Independent read-only checks may run alongside implementation. Use the [verification skill](.agents/skills/verify-website-change/SKILL.md) to select checks and hand off evidence.
 
 ## Merge pull requests in order
 

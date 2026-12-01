@@ -1,6 +1,15 @@
 ## Goal and scope
 
-Link the task and identify its owner, base SHA, touched paths and consumers.
+Use this section as the task card for a self-contained change. Link the tracking issue for work spanning PRs or writers, or needing follow-up after merge.
+
+- Owner:
+- Authorized actions:
+- Base branch and full SHA:
+- Branch:
+- Current head SHA:
+- Allowed write paths:
+- Shared files and their sole writer:
+- Dependencies and affected consumers:
 
 ## Acceptance
 
@@ -8,7 +17,7 @@ State the engineering assertion or applicable v3 IDs and the actual outcome.
 
 ## Verification commands, results and evidence
 
-Link the Actions run summary. Record local commands, profile, scope and tested revision. Identify any working-tree changes included in local results.
+Keep the current head SHA in the task card above. Link the Actions run summary and label each result with its actual tested revision. Record exact local commands, profile, scope and results, including working-tree changes covered by each run.
 
 ## Remaining work and recovery impact
 
