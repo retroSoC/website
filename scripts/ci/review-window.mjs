@@ -365,8 +365,8 @@ export function formatReview(report) {
     "",
     `After [#${report.afterPr}](${report.afterUrl}), through ${report.cutoff}.`,
     "",
-    "| PR | Ready (UTC) | Maintainer wait (s) | Clarifications | Verification attempts |",
-    "| --- | --- | --- | --- | --- |",
+    "| PR | Ready (UTC) | Maintainer wait (s) | Queue head to merge (s) | Clarifications | Verification attempts |",
+    "| --- | --- | --- | --- | --- | --- |",
   ];
   for (const pr of report.pulls) {
     const links = pr.runs
@@ -376,18 +376,46 @@ export function formatReview(report) {
       )
       .join(", ");
     lines.push(
-      `| [#${pr.number}](${pr.url}) | ${pr.readyAt} | ${pr.maintainerWaitSeconds} | ${pr.clarifications} | ${links || "unknown"} |`,
+      `| [#${pr.number}](${pr.url}) | ${pr.readyAt} | ${pr.maintainerWaitSeconds} | ${pr.queueToMergeSeconds} | ${pr.clarifications} | ${links || "unknown"} |`,
     );
   }
   lines.push(
     "",
-    "| Scope | Attempts | Measured feedback | Median first feedback (s) |",
-    "| --- | --- | --- | --- |",
+    "| Scope | Attempts | Measured feedback | Median first feedback (s) | Median summed runner seconds (n) | Median summed install seconds (n) |",
+    "| --- | --- | --- | --- | --- | --- |",
   );
   for (const [scope, row] of Object.entries(report.byScope))
     lines.push(
-      `| ${scope} | ${row.attempts} | ${row.measuredFeedback} | ${row.medianFirstFeedbackSeconds} |`,
+      `| ${scope} | ${row.attempts} | ${row.measuredFeedback} | ${row.medianFirstFeedbackSeconds} | ${row.runnerSeconds.medianSeconds} (${row.runnerSeconds.measured}) | ${row.frozenInstallRunnerSeconds.medianSeconds} (${row.frozenInstallRunnerSeconds.measured}) |`,
     );
+  for (const [label, row] of Object.entries(report.handoffSamples)) {
+    lines.push(
+      "",
+      label +
+        " — " +
+        row.measured +
+        " measured, " +
+        row.notApplicable +
+        " not applicable, " +
+        row.unknown +
+        " unknown.",
+    );
+  }
+  for (const pr of report.pulls) {
+    const reasons = [pr.missingHandoffReason, pr.missingQueueReason].filter(
+      Boolean,
+    );
+    if (reasons.length)
+      lines.push(
+        "",
+        "[#" +
+          pr.number +
+          "](" +
+          pr.handoffEvidenceUrl +
+          ") — " +
+          reasons.join(", "),
+      );
+  }
   lines.push("", "## Updater failures", "");
   for (const issue of report.blockedCandidates) {
     const links = issue.sources

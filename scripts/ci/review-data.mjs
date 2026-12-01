@@ -1,7 +1,11 @@
+import { commandsFor } from "./check-plan.mjs";
+import { jobNames } from "./verification-record.mjs";
+import { readRecordedReceipt, receiptMarker } from "./pr-receipt.mjs";
 // Pure reductions used by the read-only workflow review.
 export { aggregateLog } from "./verification-record.mjs";
 
 const UNKNOWN = "unknown";
+const NA = "not-applicable";
 
 export function windowPulls(pulls, after, through) {
   const distinct = new Map(pulls.map((pr) => [pr.number, pr]));
@@ -82,11 +86,71 @@ function utcTime(raw, first, last) {
 
 export function handoff(pr, timeline) {
   const body = pr.body || "";
-  const ready = utcTime(
+  const bodyReady = utcTime(
     field(body, "Ready[- ]for[- ]maintainer \\(UTC\\)"),
     pr.created_at,
     pr.merged_at,
   );
+  const events = timeline ?? [];
+  const merger =
+    events.find((e) => e.event === "merged")?.actor?.login ??
+    pr.merged_by?.login;
+  const comments = events.filter(
+    (e) =>
+      e.event === "commented" &&
+      ((e.user?.login === merger && Boolean(merger)) ||
+        ["OWNER", "MEMBER", "COLLABORATOR"].includes(e.author_association)) &&
+      e.body?.split(/\r?\n/, 1)[0] === receiptMarker,
+  );
+  let receipt = null;
+  let missingReceipt = null;
+  if (comments.length === 1) {
+    try {
+      receipt = readRecordedReceipt(
+        comments[0],
+        pr.base?.repo?.full_name,
+        pr.number,
+      );
+      if (
+        receipt?.mergeSha &&
+        (receipt.mergeSha !== pr.merge_commit_sha ||
+          receipt.headSha !== pr.head?.sha)
+      ) {
+        receipt = null;
+        throw new Error("Handoff does not match the confirmed merge");
+      }
+    } catch {
+      missingReceipt = "invalid-receipt";
+    }
+  } else if (comments.length > 1) missingReceipt = "ambiguous-receipt";
+  const observedTime = (value) =>
+    utcTime(value ?? "", pr.created_at, pr.merged_at);
+  const queueAt = observedTime(receipt?.queueHeadAt);
+  const manual = observedTime(receipt?.manualReadyAt);
+  const lastDraft = events
+    .filter((e) => e.event === "convert_to_draft")
+    .map((e) => e.created_at)
+    .sort()
+    .at(-1);
+  const realReview = events.some(
+    (e) =>
+      e.event === "review_requested" ||
+      (e.event === "reviewed" &&
+        ["APPROVED", "CHANGES_REQUESTED"].includes(e.state?.toUpperCase())),
+  );
+  const transition =
+    (!queueAt || realReview || manual) &&
+    events
+      .filter(
+        (e) =>
+          e.event === "ready_for_review" &&
+          (!lastDraft || e.created_at >= lastDraft),
+      )
+      .map((e) => observedTime(e.created_at))
+      .filter(Boolean)
+      .sort()[0];
+  const ready = [manual, transition].filter(Boolean).sort()[0] ?? bodyReady;
+  const automatic = queueAt || (receipt?.mergeSha && !manual);
   const decisions = [];
   if (ready) {
     const stated = utcTime(
@@ -96,8 +160,6 @@ export function handoff(pr, timeline) {
     );
     if (stated) decisions.push(stated);
     if (timeline) {
-      const merger = timeline.find((event) => event.event === "merged")?.actor
-        ?.login;
       for (const event of timeline) {
         if (
           merger &&
@@ -117,7 +179,42 @@ export function handoff(pr, timeline) {
   const drillLine = field(body, "Gate drill attempts");
   return {
     readyAt: ready ?? UNKNOWN,
-    maintainerWaitSeconds: elapsed(ready, decisions.sort()[0]),
+    maintainerWaitSeconds: ready
+      ? elapsed(ready, decisions.sort()[0])
+      : automatic
+        ? NA
+        : UNKNOWN,
+    queueHeadAt: queueAt ?? UNKNOWN,
+    queueToMergeSeconds: queueAt
+      ? elapsed(queueAt, pr.merged_at)
+      : manual && !receipt?.mergeSha
+        ? NA
+        : UNKNOWN,
+    readySource:
+      manual && ready === manual
+        ? "receipt"
+        : transition && ready === transition
+          ? "ready_for_review"
+          : bodyReady
+            ? "PR body"
+            : UNKNOWN,
+    handoffEvidenceUrl: receipt
+      ? pr.html_url + "#issuecomment-" + comments[0].id
+      : pr.html_url,
+    missingHandoffReason:
+      missingReceipt ??
+      (!ready && !automatic
+        ? timeline == null
+          ? "timeline-unavailable"
+          : "no-valid-handoff"
+        : null),
+    missingQueueReason:
+      queueAt || (manual && !receipt?.mergeSha)
+        ? null
+        : (missingReceipt ??
+          (timeline == null
+            ? "timeline-unavailable"
+            : "queue-start-unobserved")),
     clarifications: Number.isSafeInteger(count) ? count : UNKNOWN,
     drills: [...drillLine.matchAll(/\b(\d+)\/(\d+)\b/g)].map(
       (match) => match[0],
@@ -226,6 +323,50 @@ function median(values) {
     : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
+function secondsSum(jobs, scope, field) {
+  if (!["docs", "web", "backend", "full"].includes(scope)) return UNKNOWN;
+  if (!Array.isArray(jobs) || !jobs.length) return UNKNOWN;
+  const selected = Object.entries(commandsFor(scope))
+    .filter(([, commands]) => commands.length)
+    .map(([key]) => jobNames[key]);
+  const expected =
+    field === "seconds"
+      ? [jobNames.plan, ...selected, "PR verification"]
+      : selected;
+  if (
+    !expected.every(
+      (name) =>
+        jobs.filter((job) => job.name === name && job.result !== "skipped")
+          .length === 1,
+    )
+  )
+    return UNKNOWN;
+  const relevant = jobs.filter(
+    (job) =>
+      job.result !== "skipped" &&
+      (field !== "installSeconds" ||
+        [
+          "Source checks",
+          "Storefront build and HTTP smoke",
+          "Backend build and event smoke",
+        ].includes(job.name)),
+  );
+  if (!relevant.length || !relevant.every((job) => Number.isFinite(job[field])))
+    return UNKNOWN;
+  return relevant.reduce((sum, job) => sum + job[field], 0);
+}
+
+function sampleCounts(values) {
+  const measured = values.filter(Number.isFinite);
+  const notApplicable = values.filter((value) => value === NA).length;
+  return {
+    measured: measured.length,
+    notApplicable,
+    unknown: values.length - measured.length - notApplicable,
+    medianSeconds: median(measured),
+  };
+}
+
 export function reviewTotals(pulls) {
   const all = pulls.flatMap((pr) => pr.runs);
   const attempts = all.filter((run) => run.cutoffMembership !== "unknown");
@@ -251,10 +392,20 @@ export function reviewTotals(pulls) {
       attempts: measured.length,
       measuredFeedback: feedback.length,
       medianFirstFeedbackSeconds: median(feedback),
+      runnerSeconds: sampleCounts(
+        measured.map((run) => secondsSum(run.jobs, scope, "seconds")),
+      ),
+      frozenInstallRunnerSeconds: sampleCounts(
+        measured.map((run) => secondsSum(run.jobs, scope, "installSeconds")),
+      ),
     };
   }
   return {
     coverage,
+    handoffSamples: {
+      manualWait: sampleCounts(pulls.map((pr) => pr.maintainerWaitSeconds)),
+      queueToMerge: sampleCounts(pulls.map((pr) => pr.queueToMergeSeconds)),
+    },
     uncertainAttempts: all.length - attempts.length,
     mergedPullRequests: pulls.length,
     successfulHeadShas: new Set(
