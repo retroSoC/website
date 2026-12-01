@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatReview } from "../scripts/ci/review-window.mjs";
+import { URLSearchParams } from "node:url";
+import {
+  formatReview,
+  readMergedWindow,
+} from "../scripts/ci/review-window.mjs";
 import {
   verificationEvidence,
   markdownSummary,
@@ -124,6 +128,78 @@ test("historical head association uses the PR lifespan, head repository and bran
     sample.map((p) => p.number),
     [7, 6],
   );
+});
+
+test("the latest window follows merge time across pages regardless of later edits", () => {
+  const time = (second) =>
+    new Date(Date.UTC(2026, 11, 1, 8, 0, second)).toISOString();
+  const order = [7, 6, 8, 9, 10, 11, 13, 14, 15, 16, 17, 18];
+  const merges = order.map((number, i) => ({
+    number,
+    merged_at: time(i),
+    updated_at: time(i),
+  }));
+  const filler = Array.from({ length: 90 }, () => ({
+    merged_at: null,
+    updated_at: time(28),
+  }));
+  const pageOne = [
+    { ...merges[0], updated_at: time(29) },
+    ...filler,
+    ...merges
+      .slice(2, -1)
+      .reverse()
+      .map((pull) => ({ ...pull, updated_at: time(27) })),
+  ];
+  const pageTwo = [merges.at(-1), merges[1]];
+  const pages = [];
+  const cutoff = time(11);
+  const read = (url) => {
+    const page = Number(new URLSearchParams(url.split("?")[1]).get("page"));
+    pages.push(page);
+    return [pageOne, pageTwo][page - 1];
+  };
+  const latest = readMergedWindow("retroSoC/website", null, cutoff, read);
+  const fixed = readMergedWindow("retroSoC/website", merges[1], cutoff, read);
+  assert.deepEqual(pages, [1, 2, 1, 2]);
+  assert.equal(latest.anchor.number, 6);
+  assert.deepEqual(
+    latest.sample.map((pull) => pull.number),
+    order.slice(2),
+  );
+  assert.deepEqual(fixed, latest);
+});
+
+test("a short latest window preserves unknown evidence and inapplicable handoffs", () => {
+  const { anchor, sample } = readMergedWindow(
+    "retroSoC/website",
+    null,
+    pr.merged_at,
+    () => [pr, { ...pr, number: 7, merged_at: "2026-12-01T02:59:00Z" }],
+  );
+  assert.equal(anchor, null);
+  assert.deepEqual(
+    sample.map((pull) => pull.number),
+    [7, 6],
+  );
+  const totals = reviewTotals([
+    {
+      maintainerWaitSeconds: "not-applicable",
+      queueToMergeSeconds: "unknown",
+      runs: [
+        {
+          cutoffMembership: "included",
+          kind: "initial",
+          scope: "docs",
+          ...attemptMetrics(null, run.created_at),
+        },
+      ],
+    },
+  ]);
+  assert.equal(totals.byScope.docs.measuredFeedback, 0);
+  assert.equal(totals.byScope.docs.medianFirstFeedbackSeconds, "unknown");
+  assert.equal(totals.handoffSamples.manualWait.notApplicable, 1);
+  assert.equal(totals.handoffSamples.queueToMerge.unknown, 1);
 });
 
 test("explicit manual evidence distinguishes a measured zero from missing handoff data", () => {

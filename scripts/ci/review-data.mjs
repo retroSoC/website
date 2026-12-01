@@ -7,14 +7,21 @@ export { aggregateLog } from "./verification-record.mjs";
 const UNKNOWN = "unknown";
 const NA = "not-applicable";
 
-export function windowPulls(pulls, after, through) {
+export const reviewWindowSize = 10;
+
+export function windowPulls(pulls, after, through, limit = reviewWindowSize) {
   const distinct = new Map(pulls.map((pr) => [pr.number, pr]));
-  return [...distinct.values()]
-    .filter((pr) => pr.merged_at > after && pr.merged_at <= through)
+  const ordered = [...distinct.values()]
+    .filter(
+      (pr) =>
+        pr.merged_at &&
+        (!after || pr.merged_at > after) &&
+        pr.merged_at <= through,
+    )
     .sort(
       (a, b) => a.merged_at.localeCompare(b.merged_at) || a.number - b.number,
-    )
-    .slice(0, 10);
+    );
+  return after ? ordered.slice(0, limit) : ordered.slice(-limit);
 }
 
 export function pullForRun(run, pulls) {
