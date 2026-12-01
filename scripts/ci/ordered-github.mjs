@@ -95,10 +95,7 @@ export function orderedGithub({
             { ...item, main: mergedBase },
             { historical: true },
           );
-          if (
-            past.state === "ready" &&
-            (!past.proof?.baseSha || past.proof.baseSha === mergedBase)
-          )
+          if (past.state === "ready")
             return {
               ...past,
               state: "merged",
@@ -110,9 +107,11 @@ export function orderedGithub({
             return {
               ...past,
               state: "merged",
-              verification: "unconfirmed",
+              verification:
+                past.proof?.source === "job log unavailable"
+                  ? "unavailable"
+                  : "unconfirmed",
               mergedBase,
-              reason: "Historical verification was not confirmed",
             };
         } catch {
           /* The merge itself is authoritative. */

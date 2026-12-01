@@ -1,3 +1,12 @@
+import {
+  lstatSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { githubApi, githubCli, repository } from "./github.mjs";
 import { commandsFor } from "./check-plan.mjs";
 import {
@@ -75,13 +84,14 @@ export function trustedGate({ run, checks, number, head, branch }) {
   return {
     ...meta,
     jobId,
+    gateConclusion: "success",
     state: "ready",
     reason: "Current required workflow passed",
   };
 }
 
-export function mergeProof(log, number, head, gate, requiredScope) {
-  const identity = {
+function proofIdentity(number, head, gate) {
+  return {
     repository,
     pullRequest: number,
     headSha: head,
@@ -89,6 +99,10 @@ export function mergeProof(log, number, head, gate, requiredScope) {
     attempt: gate.attempt,
     runUrl: gate.url,
   };
+}
+
+export function mergeProof(log, number, head, gate, requiredScope) {
+  const identity = proofIdentity(number, head, gate);
   const data = parseVerificationLog(log, identity);
   if (data.schemaVersion === 1)
     return {
@@ -108,7 +122,37 @@ export function mergeProof(log, number, head, gate, requiredScope) {
   return proof;
 }
 
-function readProof(number, head, gate, requiredScope, api, gh) {
+function downloadRecord(gate, name, gh) {
+  const dir = mkdtempSync(
+    join(realpathSync(tmpdir()), "retrosoc-verification-"),
+  );
+  try {
+    try {
+      gh(
+        "run",
+        "download",
+        String(gate.runId),
+        "--repo",
+        repo,
+        "--name",
+        name,
+        "--dir",
+        dir,
+      );
+    } catch {
+      return null;
+    }
+    const file = join(dir, "verification.json");
+    const stats = lstatSync(file);
+    if (!stats.isFile() || stats.size > 128 * 1024)
+      throw new Error("Invalid verification artifact payload.");
+    return JSON.parse(readFileSync(file, "utf8"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  }
+}
+
+function readProof(number, head, gate, requiredScope, api, gh, historical) {
   let log;
   try {
     log = gh(
@@ -122,23 +166,48 @@ function readProof(number, head, gate, requiredScope, api, gh) {
       "--log",
     );
   } catch {
-    return { source: "job log unavailable", url: gate.url };
+    // Job logs and artifacts can have different availability.
   }
-  const proof = mergeProof(log, number, head, gate, requiredScope);
-  if (proof.source === "verification.json") {
-    const name = `verification-${gate.runId}-${gate.attempt}`;
-    try {
-      const { artifacts } = api(
-        `actions/runs/${gate.runId}/artifacts?name=${name}`,
-      );
-      const artifact = artifacts.find((a) => a.name === name && !a.expired);
-      if (artifact)
-        proof.url = runUrl(gate.runId) + "/artifacts/" + artifact.id;
-    } catch {
-      // Retention or read permissions can hide the archive; the job log has the same record.
-    }
+  const proof =
+    log === undefined
+      ? { source: "job log unavailable", url: gate.url }
+      : mergeProof(log, number, head, gate, requiredScope);
+  const fallback = historical && (!proof.testedSha || !proof.scope);
+  if (!fallback && proof.source !== "verification.json") return proof;
+
+  const name = `verification-${gate.runId}-${gate.attempt}`;
+  let matches;
+  try {
+    const { artifacts } = api(
+      `actions/runs/${gate.runId}/artifacts?name=${name}`,
+    );
+    matches = artifacts.filter((a) => a.name === name && !a.expired);
+  } catch {
+    return proof;
   }
-  return proof;
+  if (
+    matches.length !== 1 ||
+    !Number.isSafeInteger(matches[0].id) ||
+    matches[0].id < 1
+  )
+    return proof;
+  const artifact = matches[0];
+  const url = runUrl(gate.runId) + "/artifacts/" + artifact.id;
+  if (!fallback) return { ...proof, url };
+  if (
+    !Number.isSafeInteger(artifact.size_in_bytes) ||
+    artifact.size_in_bytes <= 0 ||
+    artifact.size_in_bytes > 256 * 1024
+  )
+    return proof;
+  const record = downloadRecord(gate, name, gh);
+  if (record === null) return proof;
+  return {
+    ...successProof(record, proofIdentity(number, head, gate), requiredScope),
+    scope: record.scope,
+    source: "verification artifact",
+    url,
+  };
 }
 
 function attemptJobs(api, gate) {
@@ -328,36 +397,46 @@ export function createPrVerification({
       gate.jobId,
       requiredScope ?? "",
     ].join("/");
-    const proof =
-      reports.get(key) ??
-      readProof(number, headSha, gate, requiredScope, api, gh);
-    if (proof.testedSha && proof.scope) reports.set(key, proof);
-    if (historical) return { ...gate, proof };
-    if (!proof.testedSha || !proof.scope)
+    let proof;
+    try {
+      proof =
+        reports.get(key) ??
+        readProof(number, headSha, gate, requiredScope, api, gh, historical);
+      if (!proof.testedSha || !proof.scope)
+        return {
+          ...gate,
+          state: "stop",
+          reason: "The aggregate lacks its tested revision or scope.",
+          proof,
+        };
+      reports.set(key, proof);
+      if (
+        (proof.baseSha && proof.baseSha !== main) ||
+        !testedOnBase(api, main, headSha, proof.testedSha)
+      )
+        return {
+          ...gate,
+          state: "wait",
+          reason: historical
+            ? "The tested checkout does not match the merged base and PR head."
+            : "The tested checkout does not include the current main and PR head.",
+          proof,
+        };
+      const jobError = selectedJobError(
+        attemptJobs(api, gate),
+        proof.scope,
+        gate,
+      );
+      if (jobError) return jobError;
+    } catch (error) {
+      if (!historical) throw error;
       return {
         ...gate,
         state: "stop",
-        reason: "The aggregate lacks its tested revision or scope.",
-        proof,
+        reason: "Historical verification evidence could not be validated.",
       };
-    if (
-      (proof.baseSha && proof.baseSha !== main) ||
-      !testedOnBase(api, main, headSha, proof.testedSha)
-    )
-      return {
-        ...gate,
-        state: "wait",
-        reason:
-          "The tested checkout does not include the current main and PR head.",
-        proof,
-      };
-
-    const jobError = selectedJobError(
-      attemptJobs(api, gate),
-      proof.scope,
-      gate,
-    );
-    if (jobError) return jobError;
+    }
+    if (historical) return { ...gate, proof };
     const rows = JSON.parse(
       gh(
         "pr",

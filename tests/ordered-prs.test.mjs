@@ -258,6 +258,19 @@ test("an external merge with expired evidence never inherits a failed or stale r
   );
 });
 
+test("a merged receipt links to PR checks when the run used a different base", async () => {
+  const f = orderedFixture([8]);
+  f.externalMerge(8, hash("d"));
+  const report = await runOrdered([8], f);
+  assert.equal(report.observations[0].gate.verification, "unconfirmed");
+  assert.equal((await apply(f, [8])).status, "complete");
+  assert.equal(
+    f.comments.get(8).value.runUrl,
+    "https://github.com/retroSoC/website/pull/8/checks",
+  );
+  assert.equal(operations(f, "merge").length, 0);
+});
+
 test("linked worktrees share one atomic checkpoint and reads leave it absent", (t) => {
   const temp = mkdtempSync(join(tmpdir(), "q3-"));
   t.after(() => rmSync(temp, { recursive: true, force: true, maxRetries: 3 }));
