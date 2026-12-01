@@ -1,0 +1,22 @@
+name: Selector timing trial
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  pair:
+    if: github.head_ref == 'dev/measure-ci-selector' && github.event.pull_request.head.repo.full_name == github.repository
+    name: Pair ${{ matrix.pair }} ${{ matrix.selector }}
+    strategy:
+      fail-fast: false
+      matrix:
+        pair: [1, 2, 3, 4, 5]
+        selector: [control, node]
+    uses: ./.github/workflows/selector-trial-variant.yml
+    with:
+      pair: ${{ matrix.pair }}
+      selector: ${{ matrix.selector }}
