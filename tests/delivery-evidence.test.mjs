@@ -202,6 +202,71 @@ test("a short latest window preserves unknown evidence and inapplicable handoffs
   assert.equal(totals.handoffSamples.queueToMerge.unknown, 1);
 });
 
+test("the review reports job timing samples and new heads following failures", () => {
+  const first = {
+    id: 1,
+    attempt: 1,
+    url: "failed-attempt",
+    headSha: oldHead,
+    kind: "initial",
+    cutoffMembership: "included",
+    conclusion: "failure",
+    scope: "docs",
+    firstFeedbackSeconds: 22,
+    jobs: "unknown",
+  };
+  const next = {
+    ...first,
+    id: 2,
+    url: "accepted-attempt",
+    headSha: head,
+    kind: "new-head",
+    conclusion: "success",
+    firstFeedbackSeconds: 30,
+    jobs: [
+      { name: "Select checks", result: "success", seconds: 12 },
+      {
+        name: "Source checks",
+        result: "success",
+        seconds: 13,
+        installSeconds: 6,
+      },
+      { name: "PR verification", result: "success", seconds: 5 },
+    ],
+  };
+  const pulls = [
+    {
+      number: pr.number,
+      url: pr.html_url,
+      runs: [first, next],
+      maintainerWaitSeconds: "not-applicable",
+      queueToMergeSeconds: "unknown",
+    },
+  ];
+  const totals = reviewTotals(pulls);
+  assert.equal(totals.newHeadsAfterFailure, 1);
+  assert.equal(totals.sameHeadRepeats, 0);
+  const [plan, quality] = totals.byScope.docs.jobs;
+  assert.equal(plan.frozenInstallRunnerSeconds, null);
+  assert.deepEqual(quality.frozenInstallRunnerSeconds, {
+    measured: 1,
+    notApplicable: 0,
+    unknown: 1,
+    medianSeconds: 6,
+  });
+  const markdown = formatReview({
+    ...totals,
+    afterPr: null,
+    cutoff: pr.merged_at,
+    pulls,
+    updaterRuns: [],
+    blockedCandidates: [],
+    warnings: [],
+  });
+  assert.match(markdown, /New heads after failed verification: 1/);
+  assert.match(markdown, /Source checks \| 13 \(1 \/ 2\) \| 6 \(1 \/ 2\)/);
+});
+
 test("explicit manual evidence distinguishes a measured zero from missing handoff data", () => {
   assert.equal(handoff(pr, []).clarifications, "unknown");
   assert.equal(handoff(pr, []).maintainerWaitSeconds, "unknown");

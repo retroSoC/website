@@ -6,6 +6,12 @@ export { aggregateLog } from "./verification-record.mjs";
 
 const UNKNOWN = "unknown";
 const NA = "not-applicable";
+const failedVerification = new Set([
+  "failure",
+  "timed_out",
+  "action_required",
+  "startup_failure",
+]);
 
 export const reviewWindowSize = 10;
 
@@ -268,9 +274,7 @@ export function attemptMetrics(
   const actionable = completed
     .filter(
       (job) =>
-        ["failure", "timed_out", "action_required", "startup_failure"].includes(
-          job.conclusion,
-        ) ||
+        failedVerification.has(job.conclusion) ||
         (job.name === "PR verification" && job.conclusion === "success"),
     )
     .map((job) => job.completed_at)
@@ -330,12 +334,16 @@ function median(values) {
     : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
-function secondsSum(jobs, scope, field) {
-  if (!["docs", "web", "backend", "full"].includes(scope)) return UNKNOWN;
-  if (!Array.isArray(jobs) || !jobs.length) return UNKNOWN;
-  const selected = Object.entries(commandsFor(scope))
+function selectedJobs(scope) {
+  if (!["docs", "web", "backend", "full"].includes(scope)) return [];
+  return Object.entries(commandsFor(scope))
     .filter(([, commands]) => commands.length)
     .map(([key]) => jobNames[key]);
+}
+
+function secondsSum(jobs, scope, field) {
+  const selected = selectedJobs(scope);
+  if (!selected.length || !Array.isArray(jobs) || !jobs.length) return UNKNOWN;
   const expected =
     field === "seconds"
       ? [jobNames.plan, ...selected, "PR verification"]
@@ -374,6 +382,25 @@ function sampleCounts(values) {
   };
 }
 
+function jobTimings(runs, scope) {
+  const selected = selectedJobs(scope);
+  if (!selected.length) return [];
+  return [jobNames.plan, ...selected, "PR verification"].map((name) => {
+    const jobs = runs.map((run) =>
+      Array.isArray(run.jobs)
+        ? run.jobs.find((job) => job.name === name && job.result !== "skipped")
+        : undefined,
+    );
+    return {
+      name,
+      runnerSeconds: sampleCounts(jobs.map((job) => job?.seconds)),
+      frozenInstallRunnerSeconds: selected.includes(name)
+        ? sampleCounts(jobs.map((job) => job?.installSeconds))
+        : null,
+    };
+  });
+}
+
 export function reviewTotals(pulls) {
   const all = pulls.flatMap((pr) => pr.runs);
   const attempts = all.filter((run) => run.cutoffMembership !== "unknown");
@@ -405,6 +432,7 @@ export function reviewTotals(pulls) {
       frozenInstallRunnerSeconds: sampleCounts(
         measured.map((run) => secondsSum(run.jobs, scope, "installSeconds")),
       ),
+      jobs: jobTimings(measured, scope),
     };
   }
   return {
@@ -425,6 +453,19 @@ export function reviewTotals(pulls) {
     attempts: attempts.length,
     rebuilds: attempts.filter((run) => run.kind === "dependabot-rebuild")
       .length,
+    newHeadsAfterFailure: pulls.reduce(
+      (count, { runs }) =>
+        count +
+        runs.filter(
+          (run, i) =>
+            run.kind === "new-head" &&
+            run.headSha !== runs[i - 1]?.headSha &&
+            runs[i - 1]?.kind !== "gate-drill" &&
+            runs[i - 1]?.cutoffMembership === "included" &&
+            failedVerification.has(runs[i - 1]?.conclusion),
+        ).length,
+      0,
+    ),
     sameHeadRepeats: attempts.filter((run) => run.kind === "same-head-repeat")
       .length,
     gateDrills: attempts.filter((run) => run.kind === "gate-drill").length,

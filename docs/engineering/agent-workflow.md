@@ -22,7 +22,9 @@ Use `node scripts/ci/skill-replays.mjs --inspect stale-green` for the [frozen de
 
 ## Ten-PR workflow review
 
-Run `node scripts/ci/review-window.mjs` with an authenticated GitHub CLI to review the first ten PRs merged after #5. Use `--after-pr <pr> --through-pr <pr>` for a fixed merge-ordered window and `--json` for the underlying records. For example, `--after-pr 5 --through-pr 6` includes #7 and #6 in merge order.
+Run `node scripts/ci/review-window.mjs --latest` with an authenticated GitHub CLI to review the latest ten PRs by merge time. Add `--through-pr <pr>` to reproduce the latest window as of a named merge, and `--json` for the underlying records. Use `--after-pr <pr> --through-pr <pr>` for a fixed window, such as `--after-pr 5 --through-pr 6` for #7 and #6 in merge order.
+
+The [Engineering workflow review](../../.github/workflows/workflow-review.yml) runs on the default branch on the first of each month at 06:21 UTC and on manual dispatch. Each run publishes an Actions summary and its matching JSON artifact. Use the last sampled PR as `--through-pr` when reproducing a ten-PR report.
 
 The review reads the [required workflow's](../../.github/workflows/verify.yml) v1 evidence, job timestamps and PR timeline. Each run publishes `verification-<run-id>-<attempt>`, an Actions summary and a log record with base, head, tested checkout, selected jobs, their results and frozen-install seconds. The actual Actions conclusion accounts for publication failures. Older runs can supply evidence from their aggregate logs. Missing evidence stays `unknown` and retains the source links and available coverage counts.
 
