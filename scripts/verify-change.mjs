@@ -65,11 +65,44 @@ function pnpm(binary, command, probe = false) {
   return spawnSync(binary, command.split(" "), options);
 }
 
+export function nodeDeclarationErrors(nodeVersion, engine, typePins) {
+  const major = nodeVersion.split(".")[0];
+  const errors = [];
+  if (engine !== major + ".x")
+    errors.push(
+      "Root engines.node must declare " + major + ".x for Node " + nodeVersion,
+    );
+  for (const [app, types] of Object.entries(typePins)) {
+    if (!/^\d+\.\d+\.\d+$/.test(types ?? "") || types.split(".")[0] !== major)
+      errors.push(
+        app +
+          " must pin @types/node to a release on major " +
+          major +
+          " (found " +
+          (types ?? "missing") +
+          ")",
+      );
+  }
+  return errors;
+}
+
 function inspectToolchain() {
   const expectedNode = readFileSync(join(root, ".node-version"), "utf8").trim();
-  const expectedPnpm = JSON.parse(
-    readFileSync(join(root, "package.json"), "utf8"),
-  ).packageManager.slice("pnpm@".length);
+  const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  const expectedPnpm = manifest.packageManager.slice("pnpm@".length);
+  const typePins = {};
+  for (const app of ["storefront", "backend"]) {
+    const pkg = JSON.parse(
+      readFileSync(join(root, "apps", app, "package.json"), "utf8"),
+    );
+    typePins[app] = pkg.devDependencies?.["@types/node"];
+  }
+  const declarationErrors = nodeDeclarationErrors(
+    expectedNode,
+    manifest.engines?.node,
+    typePins,
+  );
+  for (const error of declarationErrors) console.error(error);
   const binary = pnpmOnPath();
   const probe = binary && pnpm(binary, "--version", true);
   const actual = probe?.status === 0 ? probe.stdout.trim() : "unavailable";
@@ -83,10 +116,11 @@ function inspectToolchain() {
   if (process.versions.node !== expectedNode)
     mismatches.push("Node " + expectedNode);
   if (actual !== expectedPnpm) mismatches.push("pnpm " + expectedPnpm);
-  if (!mismatches.length) return binary;
-  console.error(
-    `Activate ${mismatches.join(" and ")} on PATH in this terminal. Re-run node scripts/verify-change.mjs --toolchain before pnpm install --frozen-lockfile.`,
-  );
+  if (mismatches.length)
+    console.error(
+      `Activate ${mismatches.join(" and ")} on PATH in this terminal. Re-run node scripts/verify-change.mjs --toolchain before pnpm install --frozen-lockfile.`,
+    );
+  if (!mismatches.length && !declarationErrors.length) return binary;
 }
 
 function main() {

@@ -15,8 +15,32 @@ import process from "node:process";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { changedPaths, classify } from "../scripts/ci/check-plan.mjs";
+import { nodeDeclarationErrors } from "../scripts/verify-change.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
+
+test("the workspace and both application type packages support the pinned Node major", () => {
+  const types = { storefront: "26.6.11", backend: "26.6.11" };
+  assert.deepEqual(nodeDeclarationErrors("26.14.0", "26.x", types), []);
+  assert.match(
+    nodeDeclarationErrors("26.14.0", "24.x", types)[0],
+    /engines\.node/,
+  );
+  assert.match(
+    nodeDeclarationErrors("26.14.0", "26.x", {
+      ...types,
+      backend: "24.19.4",
+    })[0],
+    /backend/,
+  );
+  assert.match(
+    nodeDeclarationErrors("26.14.0", "26.x", {
+      ...types,
+      storefront: undefined,
+    })[0],
+    /storefront/,
+  );
+});
 
 function temporary(t) {
   const dir = mkdtempSync(join(tmpdir(), "website-verify-"));
