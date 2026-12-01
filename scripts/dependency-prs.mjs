@@ -108,6 +108,7 @@ export async function integrate(
         number: item.number,
         merged: item.pr.merged,
         diffUrl: `https://github.com/${repository}/compare/${item.baseSha}...${item.headSha}`,
+        group: client.groupObservation?.(item) ?? null,
         ...client.readiness(item),
       })),
     };

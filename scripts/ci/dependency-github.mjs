@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { finishMergedTask } from "../finish-merged-task.mjs";
 import { inspectDependencyDiff } from "./dependency-intent.mjs";
+import { groupObservation } from "./dependency-groups.mjs";
 
 import { githubApi, githubCli, repository } from "./github.mjs";
 import { createPrVerification, mergeProof } from "./pr-verification.mjs";
@@ -158,6 +159,9 @@ export function githubClient({
     diff,
     inspect,
     readiness,
+    groupObservation(item) {
+      return groupObservation(item, { api, gh, repo: repository });
+    },
     merge(item) {
       const current = pull(item.number);
       if (current.merged) return;
