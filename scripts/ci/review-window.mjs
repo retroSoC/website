@@ -2,12 +2,13 @@ import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import process from "node:process";
 import { parseArgs } from "node:util";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   aggregateLog,
   attemptAtCutoff,
   attemptMetrics,
   classifyAttempts,
+  compareMerges,
   deduplicateIssues,
   handoff,
   pullForRun,
@@ -187,7 +188,7 @@ export function readMergedWindow(repo, after, cutoff, read = api) {
     candidates.push(...rows.filter((pr) => pr.merged_at));
     const sample = windowPulls(
       candidates,
-      after?.merged_at,
+      after,
       cutoff,
       after ? reviewWindowSize : reviewWindowSize + 1,
     );
@@ -198,7 +199,8 @@ export function readMergedWindow(repo, after, cutoff, read = api) {
     // its merge time. Read through ties at the boundary.
     if (
       rows.length < pageSize ||
-      (anchor && rows.at(-1).updated_at < anchor.merged_at)
+      (anchor &&
+        Date.parse(rows.at(-1).updated_at) < Date.parse(anchor.merged_at))
     )
       return { anchor, sample };
   }
@@ -226,9 +228,13 @@ export function readReview(repo, afterNumber = 5, throughNumber) {
   const through = throughNumber ? pull(throughNumber) : null;
   let cutoff =
     through?.merged_at ?? new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
-  if (after && cutoff <= after.merged_at)
+  const upper = through ?? {
+    merged_at: cutoff,
+    number: Number.MAX_SAFE_INTEGER,
+  };
+  if (after && compareMerges(upper, after) <= 0)
     throw new Error("The cutoff must follow the anchor merge");
-  const { anchor, sample } = readMergedWindow(repo, after, cutoff);
+  const { anchor, sample } = readMergedWindow(repo, after, upper);
   if (sample.length === reviewWindowSize) cutoff = sample.at(-1).merged_at;
   const earliest = sample.map((pr) => pr.created_at).sort()[0];
   const warnings = [];
@@ -361,10 +367,18 @@ export function readReview(repo, afterNumber = 5, throughNumber) {
     }
   }
   return {
+    schemaVersion: 1,
+    generatorSha: execFileSync("git", ["rev-parse", "--verify", "HEAD"], {
+      cwd: fileURLToPath(new URL("../../", import.meta.url)),
+      encoding: "utf8",
+      windowsHide: true,
+    }).trim(),
     repository: repo,
     afterPr: anchor?.number ?? null,
     afterUrl: anchor?.html_url ?? null,
     throughPr: through?.number ?? null,
+    firstPr: sample[0]?.number ?? null,
+    lastPr: sample.at(-1)?.number ?? null,
     cutoff,
     ...reviewTotals(pulls),
     pulls,
@@ -390,6 +404,11 @@ export function formatReview(report) {
     "",
     `${mergedPullRequests}/${reviewWindowSize} merged PRs · ${successfulHeadShas} distinct successful heads · ${rebuilds} Dependabot rebuilds · ${sameHeadRepeats} same-head repeats · ${gateDrills} gate drills.`,
     `New heads after failed verification: ${newHeadsAfterFailure ?? "unknown"}.`,
+    ...(report.generatorSha
+      ? [
+          `Snapshot schema ${report.schemaVersion} · generator \`${report.generatorSha}\`.`,
+        ]
+      : []),
     "",
     first
       ? `Sample [#${first.number}](${first.url}) to [#${last.number}](${last.url}).`
@@ -398,8 +417,8 @@ export function formatReview(report) {
       ? `After [#${report.afterPr}](${report.afterUrl}), through ${report.cutoff}.`
       : `Through ${report.cutoff}.`,
     "",
-    "| PR | Ready (UTC) | Maintainer wait (s) | Queue head to merge (s) | Clarifications | Verification attempts |",
-    "| --- | --- | --- | --- | --- | --- |",
+    "| PR | Ready (UTC) | Maintainer wait (s) | Queue head to merge (s) | Merge to receipt (s) | Clarifications | Verification attempts |",
+    "| --- | --- | --- | --- | --- | --- | --- |",
   ];
   for (const pr of report.pulls) {
     const links = pr.runs
@@ -409,7 +428,7 @@ export function formatReview(report) {
       )
       .join(", ");
     lines.push(
-      `| [#${pr.number}](${pr.url}) | ${pr.readyAt} | ${pr.maintainerWaitSeconds} | ${pr.queueToMergeSeconds} | ${pr.clarifications} | ${links || "unknown"} |`,
+      `| [#${pr.number}](${pr.url}) | ${pr.readyAt} | ${pr.maintainerWaitSeconds} | ${pr.queueToMergeSeconds} | ${pr.mergeReceiptSeconds ?? "unknown"} | ${pr.clarifications} | ${links || "unknown"} |`,
     );
   }
   lines.push(
@@ -446,7 +465,10 @@ export function formatReview(report) {
         row.notApplicable +
         " not applicable, " +
         row.unknown +
-        " unknown.",
+        " unknown." +
+        (Number.isFinite(row.medianSeconds)
+          ? ` Median ${row.medianSeconds} s.`
+          : ""),
     );
   }
   for (const pr of report.pulls) {

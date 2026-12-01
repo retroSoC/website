@@ -170,6 +170,39 @@ test("the latest window follows merge time across pages regardless of later edit
   assert.deepEqual(fixed, latest);
 });
 
+test("rolling and fixed windows select the same PRs at tied boundaries", () => {
+  const pulls = Array.from({ length: 15 }, (_, i) => {
+    const number = i + 1;
+    const second = number === 5 || number === 15 ? number - 1 : number;
+    const timestamp = new Date(
+      Date.UTC(2026, 11, 1, 8, 0, second),
+    ).toISOString();
+    return { number, merged_at: timestamp, updated_at: timestamp };
+  });
+  const read = () => [...pulls].reverse();
+  const through = pulls[13];
+  const latest = readMergedWindow("retroSoC/website", null, through, read);
+  assert.equal(latest.anchor.number, 4);
+  assert.deepEqual(
+    latest.sample.map((pr) => pr.number),
+    [5, 6, 7, 8, 9, 10, 11, 12, 13, 14],
+  );
+  const fixed = readMergedWindow(
+    "retroSoC/website",
+    latest.anchor,
+    through,
+    read,
+  );
+  assert.deepEqual(fixed, latest);
+  const sameSecond = readMergedWindow(
+    "retroSoC/website",
+    pulls[3],
+    pulls[4],
+    read,
+  );
+  assert.deepEqual(sameSecond.sample, [pulls[4]]);
+});
+
 test("a short latest window preserves unknown evidence and inapplicable handoffs", () => {
   const { anchor, sample } = readMergedWindow(
     "retroSoC/website",
@@ -200,6 +233,7 @@ test("a short latest window preserves unknown evidence and inapplicable handoffs
   assert.equal(totals.byScope.docs.medianFirstFeedbackSeconds, "unknown");
   assert.equal(totals.handoffSamples.manualWait.notApplicable, 1);
   assert.equal(totals.handoffSamples.queueToMerge.unknown, 1);
+  assert.equal(totals.handoffSamples.mergeReceipt.unknown, 1);
 });
 
 test("the review reports job timing samples and new heads following failures", () => {
