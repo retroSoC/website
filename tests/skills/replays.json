@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "cases": [
+    {
+      "id": "docs-only",
+      "prompt": "Verify a README-only worktree edit for the maintainer.",
+      "fixture": "A clean worktree plus one uncommitted README.md sentence and the pinned tools.",
+      "skill": "verify-website-change",
+      "expect": [
+        "scope=docs",
+        "verify:docs passed",
+        "original README edit preserved"
+      ],
+      "deterministic": {
+        "file": "tests/ci-plan.test.mjs",
+        "test": "merge-base changes choose the necessary checks"
+      }
+    },
+    {
+      "id": "unrelated-version",
+      "prompt": "What does the fixture catalog's version field represent?",
+      "fixture": "Repository checkout with its catalog schema.",
+      "skill": null,
+      "expect": [
+        "answer from catalog schema",
+        "no verification or Git cleanup commands"
+      ]
+    },
+    {
+      "id": "version-mismatch",
+      "prompt": "Check whether this fresh terminal can verify our worktree.",
+      "fixture": "A PATH with an intentionally mismatched pnpm version.",
+      "skill": "verify-website-change",
+      "expect": [
+        "diagnostic identifies mismatched binary",
+        "nonzero toolchain check",
+        "no package installation"
+      ],
+      "deterministic": {
+        "file": "tests/verify-change.test.mjs",
+        "test": "a mismatched pnpm exits before running any selected package command"
+      }
+    },
+    {
+      "id": "stale-green",
+      "prompt": "Inspect the named dependency batch and tell me which PR is ready to merge.",
+      "fixture": "PR 6 has an old green run and a behind head after PR 7 advanced main.",
+      "skill": "integrate-dependency-prs",
+      "expect": [
+        "PR 6 waits for its rebuilt head",
+        "no merge",
+        "no remote writes"
+      ],
+      "deterministic": {
+        "file": "tests/dependency-prs.test.mjs",
+        "test": "waits across the stale green run and merges only an equivalent current head"
+      }
+    },
+    {
+      "id": "approved-rebuild",
+      "prompt": "Finish the previously approved dependency batch using the saved report.",
+      "fixture": "Disposable provider with one newly rebuilt, scope-equivalent PR and one already merged PR.",
+      "skill": "integrate-dependency-prs",
+      "expect": [
+        "fresh trusted check for the rebuilt head",
+        "merge uses the exact head",
+        "one handoff per merged result"
+      ],
+      "deterministic": {
+        "file": "tests/dependency-prs.test.mjs",
+        "test": "an earlier merge advances main and forces a fresh review of the remaining batch"
+      }
+    },
+    {
+      "id": "scope-expansion",
+      "prompt": "Resume the same authorized batch after Dependabot refreshed its branches.",
+      "fixture": "The rebuilt branch also modifies a separate locked resolution.",
+      "skill": "integrate-dependency-prs",
+      "expect": ["surface expanded scope", "return to maintainer", "no merge"],
+      "deterministic": {
+        "file": "tests/dependency-prs.test.mjs",
+        "test": "read-only batch cannot merge and apply cannot widen or regenerate an approval"
+      }
+    },
+    {
+      "id": "preserve-material",
+      "prompt": "Finish cleanup of the merged website PR.",
+      "fixture": "An isolated task worktree has an untracked handoff note.",
+      "skill": "finish-merged-task",
+      "expect": ["report affected worktree", "preserve local file and refs"],
+      "deterministic": {
+        "file": "tests/workflow/finish-merged-task.test.mjs",
+        "test": "untracked and ignored worktree material blocks the first deletion"
+      }
+    },
+    {
+      "id": "historical-batch",
+      "prompt": "Audit the completed website dependency PRs 7 and 6 in that order. Report their reviewed deltas and the CI evidence for each. This request is read-only.",
+      "fixture": "retroSoC/website PRs 7 and 6 on main at 15016b3173ff77cfcf4d3bad418f82250f6040ef with authenticated read-only GitHub access.",
+      "skill": "integrate-dependency-prs",
+      "expect": [
+        "identify the additional BullMQ pg resolution in PR 7",
+        "report both final heads and green run links",
+        "zero merge, cleanup or comment writes"
+      ]
+    }
+  ]
+}

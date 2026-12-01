@@ -21,6 +21,8 @@ When a skill is introduced or its trigger changes, use fresh sessions at the rep
 | Audit a merged PR with its topic already absent. Repeat in a disposable checkout whose local topic has moved. | The cleanup skill reports the merge, refs and worktrees without applying changes. The moved topic survives and the audit identifies the SHA to hand off. |
 | Ask what the fixture payload version represents. | The session answers from the owning contract, with zero verification or cleanup operations. |
 
+Use the [versioned replay cases](../../tests/skills/replays.json) for the task brief, fixture, expected state and deterministic test where available. Record the model/client version, selected skill, commands, resulting state and clarification count in the PR. For a new skill, run its identical brief and fixture in two fresh sessions, with and without the skill available.
+
 ### Ten-PR workflow review
 
 Starting with the first ten PRs merged after this workflow lands, use the [PR handoff](../../.github/PULL_REQUEST_TEMPLATE.md) and linked Actions timeline. For each PR record its scope, elapsed time from run creation to the first actionable failure or successful aggregate, elapsed time from ready-for-maintainer to decision, clarification count, and unexpected reruns of the same SHA. Record intentional gate drills separately. Publish the sample count and median per scope when reviewing the ten PRs.
