@@ -6,6 +6,7 @@ import {
   mkdirSync,
   readFileSync,
   realpathSync,
+  rmdirSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -38,23 +39,23 @@ function git(cwd, ...args) {
 // Every ref, worktree, commit and push in these scenarios belongs to a temporary local repository.
 function mergedPr(t, { squash = false } = {}) {
   const temp = realpathSync(tmpdir());
-  const root = mkdtempSync(join(temp, "retrosoc-finish-"));
+  const root = mkdtempSync(join(temp, "rw-"));
   t.after(() => {
     const directory = realpathSync(root);
     assert.equal(dirname(directory), temp);
-    assert.ok(basename(directory).startsWith("retrosoc-finish-"));
+    assert.ok(basename(directory).startsWith("rw-"));
     rmSync(directory, { recursive: true, force: true, maxRetries: 4 });
   });
-  const cwd = join(root, "website");
+  const cwd = join(root, "w");
   const origin = join(root, "origin.git");
-  const tree = join(root, "task with spaces");
-  const publisher = join(root, "integrator");
+  const tree = join(root, "t w");
+  const publisher = join(root, "i");
   const topic = "dev/task";
   mkdirSync(cwd);
   git(root, "init", "--bare", "--initial-branch=main", origin);
   git(cwd, "init", "--initial-branch=main");
   git(cwd, "remote", "add", "origin", origin);
-  writeFileSync(join(cwd, ".gitignore"), "*.private\n");
+  writeFileSync(join(cwd, ".gitignore"), "*.private\nnode_modules/\n");
   git(cwd, "add", ".gitignore");
   git(cwd, "commit", "-m", "Base");
   const base = git(cwd, "rev-parse", "HEAD");
@@ -134,10 +135,7 @@ for (const squash of [false, true]) {
         /branch\.dev\/task\./,
       );
       assert.equal(existsSync(task.tree), false);
-      assert.doesNotMatch(
-        git(task.cwd, "worktree", "list"),
-        /task with spaces/,
-      );
+      assert.doesNotMatch(git(task.cwd, "worktree", "list"), /t w/);
       task.finish(true);
       assert.match(task.logs.at(-1), /are absent/);
     },
@@ -167,6 +165,29 @@ test("untracked and ignored worktree material blocks the first deletion", (t) =>
   assert.equal(readFileSync(collision, "utf8"), "main's local copy\n");
   assert.equal(task.remoteHead(), task.head);
   rmSync(collision);
+  const generated = join(task.tree, "node_modules");
+  mkdirSync(generated);
+  const localPatch = join(generated, "private-handoff.txt");
+  writeFileSync(localPatch, "unpublished work\n");
+  writeFileSync(join(task.tree, "own.private"), "private note\n");
+  for (const apply of [false, true]) {
+    assert.throws(
+      () => task.finish(apply),
+      (error) =>
+        /Handoff material \(1\).*own\.private/.test(error.message) &&
+        /output paths requiring provenance checks \(1\).*node_modules/.test(
+          error.message,
+        ) &&
+        !error.message.includes("unpublished work"),
+    );
+    assert.equal(readFileSync(localPatch, "utf8"), "unpublished work\n");
+    assert.equal(task.remoteHead(), task.head);
+  }
+  rmSync(join(task.tree, "own.private"));
+  assert.throws(() => task.finish(true), /output paths requiring provenance/);
+  assert.ok(existsSync(localPatch));
+  rmSync(localPatch);
+  rmdirSync(generated);
   for (const file of ["handoff.txt", "credentials.private"]) {
     writeFileSync(join(task.tree, file), "private fixture\n");
     assert.throws(

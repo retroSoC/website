@@ -50,6 +50,8 @@ For a mixed batch, pass `--dependency-approval <saved-report.json>` with the [de
 
 From a checkout with frozen dependencies, use `node scripts/dependency-prs.mjs <pr...>` for the named batch's read-only JSON report. The [dependency integration skill](.agents/skills/integrate-dependency-prs/SKILL.md) explains how to bind current authorization to the reported transitions, handle a new head, and resume safely. Publish the report or change remote state only with the maintainer's authorization for that batch.
 
+Rehearse the same decision offline with `node scripts/ci/skill-replays.mjs --inspect stale-green`. The [skill replay guide](docs/engineering/agent-workflow-proposal.md#replaying-skill-changes) describes named-test verification and fresh-session comparisons.
+
 ## Project documents
 
 - [Website technical plan v3.0](docs/plans/website-v3.en.md) and [launch acceptance criteria](docs/plans/website-v3.en.md#launch-acceptance)

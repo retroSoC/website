@@ -89,6 +89,19 @@ export function hiddenIndexPaths(path) {
     .map((record) => record.slice(2));
 }
 
+const generatedPaths = new Set([
+  "node_modules/",
+  "packages/contracts/node_modules/",
+  "packages/contracts/dist/",
+  "apps/backend/node_modules/",
+  "apps/backend/.medusa/",
+  "apps/storefront/node_modules/",
+  "apps/storefront/.next/",
+  "apps/storefront/.source/",
+  "apps/storefront/next-env.d.ts",
+  "apps/storefront/tsconfig.tsbuildinfo",
+]);
+
 export function inspectTaskFiles(path) {
   const args = [
     "--no-optional-locks",
@@ -100,17 +113,35 @@ export function inspectTaskFiles(path) {
     "--ignored=matching",
   ];
   const changes = run("git", args, path).split("\0").filter(Boolean);
-  changes.push(...hiddenIndexPaths(path));
-  if (changes.length) {
-    throw new Error(
-      "Preserve and hand off material in " +
-        path +
-        ": " +
-        changes
-          .slice(0, 12)
-          .map((line) => JSON.stringify(line))
-          .join(", "),
-    );
+  const generated = [];
+  const handoff = [];
+  for (const entry of changes) {
+    if (entry.startsWith("!! ") && generatedPaths.has(entry.slice(3))) {
+      generated.push(entry.slice(3));
+    } else {
+      handoff.push(entry);
+    }
+  }
+  handoff.push(...hiddenIndexPaths(path));
+  if (generated.length || handoff.length) {
+    const lines = ["Preserve and inspect local material in " + path + "."];
+    for (const [label, entries] of [
+      ["Handoff material", handoff],
+      ["Recognized output paths requiring provenance checks", generated],
+    ]) {
+      if (entries.length)
+        lines.push(
+          label +
+            " (" +
+            entries.length +
+            "): " +
+            entries
+              .slice(0, 12)
+              .map((entry) => JSON.stringify(entry))
+              .join(", "),
+        );
+    }
+    throw new Error(lines.join("\n"));
   }
   inspectOperation(path);
 }
@@ -366,7 +397,8 @@ export function finishMergedTask(
       )
     )
       throw new Error("Worktree association changed: " + tree.worktree);
-    git("worktree", "remove", "--", tree.worktree);
+    // The verified checkout can contain long tracked paths on Windows.
+    git("-c", "core.longpaths=true", "worktree", "remove", "--", tree.worktree);
     log("Removed the clean worktree " + tree.worktree + ".");
   }
   const remaining = localState();
