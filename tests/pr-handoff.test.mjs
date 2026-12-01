@@ -30,7 +30,7 @@ function provider() {
   const writes = [];
   let loseReply = false;
   function api(path, ...args) {
-    if (!args.includes("--method")) return [structuredClone(comments)];
+    if (!args.includes("--method")) return [globalThis.structuredClone(comments)];
     const method = args[args.indexOf("--method") + 1];
     const { body } = JSON.parse(
       readFileSync(args[args.indexOf("--input") + 1], "utf8"),
@@ -58,7 +58,7 @@ function provider() {
       loseReply = false;
       throw Error("lost reply");
     }
-    return structuredClone(c);
+    return globalThis.structuredClone(c);
   }
   function record(mode, phase, extra = {}) {
     return recordPrReceipt(
