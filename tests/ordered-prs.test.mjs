@@ -208,11 +208,22 @@ test("a draft and an unresolved conflict stay at the front of the authorized que
   }
 });
 
-test("a docs PR merges with its unselected builds skipped", async () => {
+test("inspecting a docs PR reports readiness without writes", async () => {
   const f = orderedFixture([8]);
   f.prs.get(8).scope = "docs";
+  f.store.save = () => assert.fail("Inspection saved a queue checkpoint");
   const read = await runOrdered([8], f);
+  assert.equal(read.status, "read-only");
+  assert.equal(read.observations[0].gate.state, "ready");
   assert.equal(read.observations[0].gate.proof.scope, "docs");
+  assert.deepEqual(f.events, []);
+  assert.equal(f.comments.size, 0);
+  assert.equal(f.store.read(), null);
+});
+
+test("an authorized docs PR merges with its unselected builds skipped", async () => {
+  const f = orderedFixture([8]);
+  f.prs.get(8).scope = "docs";
   assert.equal((await apply(f, [8])).status, "complete");
   assert.equal(operations(f, "merge").length, 1);
 });
