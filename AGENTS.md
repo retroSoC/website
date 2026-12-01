@@ -17,6 +17,8 @@ After opening a PR for an authorized change, follow it through CI and automatica
 3. If the current PR has a conflict or failed check, inspect the failure, repair it within scope and obtain a fresh CI result. Keep later PRs queued. If the repair needs a maintainer decision, report the blocking PR and its evidence.
 4. Immediately before merging, recheck the base, head and required results. If either ref moved, repeat step 2. Squash-merge under branch protection with `gh pr merge <number> --squash --match-head-commit <verified-head>`. Confirm GitHub reports the PR merged into `main` before processing the next one.
 
+Use the [local ordered queue](README.md#ordinary-engineering-prs) to inspect, wait for and resume these checks. One coordinating agent owns its write actions. A repair agent works in the current PR's worktree and reports the verified repair SHA.
+
 After the batch, fast-forward local `main` and follow the [merged-task cleanup](#finish-a-merged-task) for each completed PR.
 
 ## Finish a merged task

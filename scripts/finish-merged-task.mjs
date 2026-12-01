@@ -61,7 +61,7 @@ function readPullRequest(number, origin, cwd) {
   );
 }
 
-function listWorktrees(cwd) {
+export function listWorktrees(cwd) {
   return run("git", ["worktree", "list", "--porcelain", "-z"], cwd)
     .split("\0\0")
     .filter(Boolean)
@@ -77,7 +77,7 @@ function listWorktrees(cwd) {
     );
 }
 
-function hiddenIndexPaths(path) {
+export function hiddenIndexPaths(path) {
   // Git status omits tracked files deliberately hidden by these index flags.
   return run("git", ["ls-files", "-v", "-z"], path)
     .split("\0")
@@ -89,7 +89,7 @@ function hiddenIndexPaths(path) {
     .map((record) => record.slice(2));
 }
 
-function inspectTaskFiles(path) {
+export function inspectTaskFiles(path) {
   const args = [
     "--no-optional-locks",
     "status",
@@ -115,7 +115,7 @@ function inspectTaskFiles(path) {
   inspectOperation(path);
 }
 
-function inspectOperation(path) {
+export function inspectOperation(path) {
   const gitDirectory = run(
     "git",
     ["rev-parse", "--absolute-git-dir"],
