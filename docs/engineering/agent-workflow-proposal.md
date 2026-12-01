@@ -35,6 +35,10 @@ The sample follows merge time. A linked PR number identifies a run. For historic
 
 Failed Dependabot update jobs appear separately from PR verification. Errors for the same base, package, versions and error type share a record with links to all source attempts. Unavailable logs or unclassified failures retain their run links for inspection.
 
+Leave the ready time unknown in the opening body. For an actual manual handoff, GitHub's ready-for-review transition or `node scripts/pr-handoff.mjs <pr> --apply` supplies a server timestamp after creation. Omit `--apply` to preview the event. A maintainer's engineering handoff comment is updated in place. Automatic delivery measures time from reaching the front of the local queue to the confirmed merge. Manual waiting and queue processing can overlap. The review reports the number of measurable, inapplicable and unknown samples for each, together with the missing-evidence reason. A recovered merge with no observed queue start keeps its duration unknown.
+
+The per-scope runner metric sums completed active job seconds per attempt. The install metric sums the separately measured frozen installs in the selected source, web and backend jobs. Their medians report their own sample counts. Use per-job timings to investigate the critical path once ten PRs have merged.
+
 Review one recurring source of delay each month. Replay the original case after changing its script, skill or instructions. Try store caching only when repeated runs in the same scope identify installation as a leading cost. Compare cold and warm runs at the same SHA, including runner time and invalidation. Add change failure rate and failed deployment recovery time when production deployment records exist.
 
 ### Original proposal
