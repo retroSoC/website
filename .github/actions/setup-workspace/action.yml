@@ -7,6 +7,10 @@ inputs:
   docs-only:
     description: Install only the root documentation tooling.
     default: "false"
+outputs:
+  install-seconds:
+    description: Elapsed seconds for the frozen install, when attempted.
+    value: ${{ steps.dependencies.outputs.seconds }}
 runs:
   using: composite
   steps:
@@ -17,9 +21,16 @@ runs:
     - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
     - shell: bash
       run: node scripts/verify-change.mjs --toolchain
-    - if: inputs.install == 'true' && inputs.docs-only == 'true'
+    - id: dependencies
+      if: inputs.install == 'true'
       shell: bash
-      run: pnpm --filter retrosoc-website install --frozen-lockfile
-    - if: inputs.install == 'true' && inputs.docs-only != 'true'
-      shell: bash
-      run: pnpm install --frozen-lockfile
+      env:
+        DOCS_ONLY: ${{ inputs.docs-only }}
+      run: |
+        SECONDS=0
+        trap 'echo "seconds=$SECONDS" >> "$GITHUB_OUTPUT"' EXIT
+        if [[ "$DOCS_ONLY" == "true" ]]; then
+          pnpm --filter retrosoc-website install --frozen-lockfile
+        else
+          pnpm install --frozen-lockfile
+        fi
