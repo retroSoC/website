@@ -41,9 +41,12 @@ jobs:
     needs: plan
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    outputs:
+      install-seconds: ${{ steps.workspace.outputs.install-seconds }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup-workspace
+      - id: workspace
+        uses: ./.github/actions/setup-workspace
         with:
           docs-only: ${{ needs.plan.outputs.scope == 'docs' }}
       - env:
@@ -56,9 +59,12 @@ jobs:
     if: needs.plan.outputs.scope == 'web' || needs.plan.outputs.scope == 'full'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      install-seconds: ${{ steps.workspace.outputs.install-seconds }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup-workspace
+      - id: workspace
+        uses: ./.github/actions/setup-workspace
       - env:
           SCOPE: ${{ needs.plan.outputs.scope }}
         run: node scripts/verify-change.mjs --job web --scope "$SCOPE"
@@ -69,9 +75,12 @@ jobs:
     if: needs.plan.outputs.scope == 'backend' || needs.plan.outputs.scope == 'full'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      install-seconds: ${{ steps.workspace.outputs.install-seconds }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup-workspace
+      - id: workspace
+        uses: ./.github/actions/setup-workspace
       - env:
           SCOPE: ${{ needs.plan.outputs.scope }}
         run: node scripts/verify-change.mjs --job backend --scope "$SCOPE"
@@ -91,4 +100,17 @@ jobs:
           WEB_RESULT: ${{ needs.web.result }}
           BACKEND_RESULT: ${{ needs.backend.result }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          QUALITY_INSTALL_SECONDS: ${{ needs.quality.outputs.install-seconds }}
+          WEB_INSTALL_SECONDS: ${{ needs.web.outputs.install-seconds }}
+          BACKEND_INSTALL_SECONDS: ${{ needs.backend.outputs.install-seconds }}
+          VERIFICATION_FILE: ${{ runner.temp }}/verification.json
         run: node scripts/ci/verification.mjs
+      - name: Upload verification evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/verification.json
+          if-no-files-found: error

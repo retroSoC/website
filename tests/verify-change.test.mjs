@@ -15,8 +15,32 @@ import process from "node:process";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { changedPaths, classify } from "../scripts/ci/check-plan.mjs";
+import { nodeDeclarationErrors } from "../scripts/verify-change.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
+
+test("the workspace and both application type packages support the pinned Node major", () => {
+  const types = { storefront: "26.6.11", backend: "26.6.11" };
+  assert.deepEqual(nodeDeclarationErrors("26.14.0", "26.x", types), []);
+  assert.match(
+    nodeDeclarationErrors("26.14.0", "24.x", types)[0],
+    /engines\.node/,
+  );
+  assert.match(
+    nodeDeclarationErrors("26.14.0", "26.x", {
+      ...types,
+      backend: "24.19.4",
+    })[0],
+    /backend/,
+  );
+  assert.match(
+    nodeDeclarationErrors("26.14.0", "26.x", {
+      ...types,
+      storefront: undefined,
+    })[0],
+    /storefront/,
+  );
+});
 
 function temporary(t) {
   const dir = mkdtempSync(join(tmpdir(), "website-verify-"));
@@ -105,7 +129,9 @@ test("a mismatched pnpm exits before running any selected package command", (t) 
 });
 
 test("a failing aggregate still writes the tested revision and every job outcome", (t) => {
-  const file = join(temporary(t), "summary.md");
+  const dir = temporary(t);
+  const file = join(dir, "summary.md");
+  const artifact = join(dir, "verification.json");
   const head = "a".repeat(40);
   const tested = execFileSync("git", ["rev-parse", "HEAD"], {
     cwd: root,
@@ -123,9 +149,19 @@ test("a failing aggregate still writes the tested revision and every job outcome
       WEB_RESULT: "skipped",
       BACKEND_RESULT: "skipped",
       GITHUB_STEP_SUMMARY: file,
+      VERIFICATION_FILE: artifact,
+      BASE_SHA: "b".repeat(40),
+      PR_NUMBER: "6",
+      GITHUB_RUN_ID: "12",
+      GITHUB_RUN_ATTEMPT: "1",
+      GITHUB_REPOSITORY: "retroSoC/website",
     },
   });
   assert.equal(result.status, 1);
+  const recorded = JSON.parse(readFileSync(artifact, "utf8"));
+  assert.equal(recorded.result, "failure");
+  assert.equal(recorded.testedSha, tested);
+  assert.equal(recorded.jobs.length, 4);
   const summary = readFileSync(file, "utf8");
   for (const value of [
     head,
