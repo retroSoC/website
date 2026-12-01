@@ -8,7 +8,14 @@ assignees: ""
 
 ## Goal and scope
 
-State the outcome, owner, base branch and full base SHA. List allowed write paths, dependencies and any shared file with a single writer.
+State the outcome and fill in the task boundaries.
+
+- Owner:
+- Authorized actions:
+- Base branch and full SHA:
+- Allowed write paths:
+- Shared files and their sole writer:
+- Dependencies and affected consumers:
 
 ## Acceptance and checks
 
@@ -16,4 +23,4 @@ Give an observable pass condition and the environment needed to verify it. Link 
 
 ## Handoff
 
-Record the current branch and SHA, outstanding local changes, commands and evidence links. If blocked, include the first failing command, next observable check, owner and recovery impact.
+Before there is a PR, record the current branch and full head SHA, outstanding worktree changes and verification evidence here. After opening a PR, link to its current handoff. If blocked, include the first failing command, the next observable check, its owner and the recovery action.

@@ -13,37 +13,11 @@ The [technical plan](../plans/website-v3.en.md#launch-acceptance) owns launch re
 
 ### Replaying skill changes
 
-When a skill is introduced or its trigger changes, use fresh sessions at the repository root and in the storefront. Record the selected skill, actual commands, exit status and observed state in the PR. Use the same task brief for later comparisons.
-
-| Task to replay | Observable result |
-| --- | --- |
-| Verify a README-only edit in a fresh worktree. Repeat with an incorrect tool version. | The verification skill runs the docs check on the pinned toolchain. The mismatch run reports the actual binary and exits before installation or execution. |
-| Audit a merged PR with its topic already absent. Repeat in a disposable checkout whose local topic has moved. | The cleanup skill reports the merge, refs and worktrees without applying changes. The moved topic survives and the audit identifies the SHA to hand off. |
-| Ask what the fixture payload version represents. | The session answers from the owning contract, with zero verification or cleanup operations. |
-
-Use the [versioned replay cases](../../tests/skills/replays.json) for the task brief, fixture, expected state and deterministic test where available. Record the model/client version, selected skill, commands, resulting state and clarification count in the PR. For a new skill, run its identical brief and fixture in two fresh sessions, with and without the skill available.
-
-Run `node scripts/ci/skill-replays.mjs <card-id>` to exercise a card's exact named test. The normal unit and Git workflow lanes use the same pass-event reporter. Each lane runs its tests once. A missing, skipped or TODO case fails its lane even if Node counts the enclosing file as passed.
-
-For a fresh-session comparison, use two short, isolated checkouts of the same source with the same frozen dependencies. Make only the target `SKILL.md` available in the treatment checkout. Give both sessions the same brief. For the dependency readiness case, run `node scripts/ci/skill-replays.mjs --inspect stale-green` from the checkout root on Windows or Linux. This command feeds the [recorded provider reads](../../tests/fixtures/stale-green.json) to the production dependency reader. Use `--inspect ordered-current` to read the engineering queue through its [frozen provider](../../tests/fixtures/ordered-provider.mjs). Both modes print the observed reads and return the decisions of the corresponding production command without contacting GitHub. Add `--trace <external-file>` to append each invocation's synthetic reads to a separate file for each session. Record initial and final Git refs/status, clarification count, provider reads, writes and the actual decision. Compare the results using the same fixture revision.
+See the [current replay guide](agent-workflow.md#replaying-skill-changes).
 
 ### Ten-PR workflow review
 
-Starting with the first ten PRs merged after this workflow lands, use the [PR handoff](../../.github/PULL_REQUEST_TEMPLATE.md) and linked Actions timeline. For each PR record its scope, elapsed time from run creation to the first actionable failure or successful aggregate, elapsed time from ready-for-maintainer to decision, clarification count, and unexpected reruns of the same SHA. Record intentional gate drills separately. Publish the sample count and median per scope when reviewing the ten PRs.
-
-Run `node scripts/ci/review-window.mjs` from an authenticated GitHub CLI environment to review up to ten merged PRs after #5. Add `--json` for the underlying records and job timings. For a reproducible historical cutoff, `node scripts/ci/review-window.mjs --after-pr 5 --through-pr 6` ends at the merge of #6, after #7. It reports two merged PRs, three distinct green heads, one Dependabot rebuild and the three upgrade candidates blocked by peer resolution. The command reads GitHub through the authenticated CLI.
-
-Each PR run publishes `verification.json` in the artifact `verification-<run-id>-<attempt>`, including failed verification. Schema version 1 records repository, PR, base/head/checked-out SHAs, scope, run identity/link, selection result, error and per-job outcomes, reasons and frozen-install seconds. The Actions summary renders the same record, and its job log includes a compact JSON copy. The local review consumes the log and links the artifact. Read the actual Actions conclusion to include failures during artifact publication. The review looks up each attempt’s job timestamps and keeps composite setup time separate from its nested frozen install. Older runs use their aggregate logs when available. Expired or absent evidence yields unknown fields and links back to the run. When GitHub omits attempt history or the PR timeline, counts show confirmed observations and identify partial coverage.
-
-The sample follows merge time. A linked PR number identifies a run. For historical runs missing that link the review uses the source repository, branch and PR lifetime. A Dependabot force-push timeline event identifies a rebuilt head. Same-head repeats and explicit gate drills have separate counts. The first failing job or successful aggregate determines first actionable feedback. The median for each scope names the number of measured attempts. The PR handoff supplies the UTC ready time and clarification count. Its first decision is the actual merger’s first approval or change request after handoff, or the merge itself. Record an off-PR decision as `Maintainer decision (UTC): YYYY-MM-DDTHH:MM:SSZ` with its source link. Missing manual fields stay `unknown`.
-
-Failed Dependabot update jobs appear separately from PR verification. Errors for the same base, package, versions and error type share a record with links to all source attempts. Unavailable logs or unclassified failures retain their run links for inspection.
-
-Leave the ready time unknown in the opening body. For an actual manual handoff, GitHub's ready-for-review transition or `node scripts/pr-handoff.mjs <pr> --apply` supplies a server timestamp after creation. Omit `--apply` to preview the event. A maintainer's engineering handoff comment is updated in place. Automatic delivery measures time from reaching the front of the local queue to the confirmed merge. Manual waiting and queue processing can overlap. The review reports the number of measurable, inapplicable and unknown samples for each, together with the missing-evidence reason. A recovered merge with no observed queue start keeps its duration unknown.
-
-The per-scope runner metric sums completed active job seconds per attempt. The install metric sums the separately measured frozen installs in the selected source, web and backend jobs. Their medians report their own sample counts. Use per-job timings to investigate the critical path once ten PRs have merged.
-
-Review one recurring source of delay each month. Replay the original case after changing its script, skill or instructions. Try store caching only when repeated runs in the same scope identify installation as a leading cost. Compare cold and warm runs at the same SHA, including runner time and invalidation. Add change failure rate and failed deployment recovery time when production deployment records exist.
+See the [current review guide](agent-workflow.md#ten-pr-workflow-review).
 
 ### Original proposal
 
