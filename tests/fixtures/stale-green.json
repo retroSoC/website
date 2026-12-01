@@ -1,0 +1,554 @@
+{
+  "repository": "retroSoC/website",
+  "numbers": [7, 6],
+  "reads": [
+    {
+      "operation": "request",
+      "args": ["git/ref/heads/main"],
+      "result": {
+        "object": {
+          "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      }
+    },
+    {
+      "operation": "request",
+      "args": ["rules/branches/main"],
+      "result": [
+        {
+          "type": "pull_request"
+        },
+        {
+          "type": "required_status_checks",
+          "parameters": {
+            "strict_required_status_checks_policy": true,
+            "required_status_checks": [
+              {
+                "context": "PR verification",
+                "integration_id": 15368
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "operation": "request",
+      "args": ["pulls/7"],
+      "result": {
+        "number": 7,
+        "state": "open",
+        "merged": false,
+        "draft": false,
+        "merge_commit_sha": "cccccccccccccccccccccccccccccccccccccccc",
+        "head": {
+          "ref": "dependabot/npm_and_yarn/unist-util-visit-5.2.0",
+          "sha": "7777777777777777777777777777777777777777",
+          "repo": {
+            "full_name": "retroSoC/website"
+          }
+        },
+        "base": {
+          "ref": "main",
+          "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "repo": {
+            "full_name": "retroSoC/website"
+          }
+        },
+        "user": {
+          "login": "dependabot[bot]",
+          "type": "Bot"
+        },
+        "mergeable": true,
+        "mergeable_state": "clean"
+      }
+    },
+    {
+      "operation": "request",
+      "args": [
+        "compare/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...7777777777777777777777777777777777777777?per_page=1",
+        "--jq",
+        "{baseSha:.merge_base_commit.sha, behind:.behind_by, files:[.files[]|{filename,status}]}"
+      ],
+      "result": {
+        "baseSha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "behind": 0,
+        "files": [
+          {
+            "filename": "package.json",
+            "status": "modified"
+          },
+          {
+            "filename": "pnpm-lock.yaml",
+            "status": "modified"
+          }
+        ]
+      }
+    },
+    {
+      "operation": "invoke",
+      "args": [
+        "api",
+        "--hostname",
+        "github.com",
+        "-H",
+        "Accept: application/vnd.github.raw+json",
+        "repos/retroSoC/website/contents/package.json?ref=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "result": "{\"name\":\"retrosoc-website\",\"devDependencies\":{\"unist-util-visit\":\"5.0.0\"}}"
+    },
+    {
+      "operation": "invoke",
+      "args": [
+        "api",
+        "--hostname",
+        "github.com",
+        "-H",
+        "Accept: application/vnd.github.raw+json",
+        "repos/retroSoC/website/contents/pnpm-lock.yaml?ref=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "result": "---\n{\"lockfileVersion\":\"9.0\",\"pnpm\":\"12.25.1\"}\n---\n{\"lockfileVersion\":\"9.0\",\"settings\":{},\"importers\":{\".\":{\"devDependencies\":{\"unist-util-visit\":{\"specifier\":\"5.0.0\",\"version\":\"5.0.0\"}}},\"apps/backend\":{\"devDependencies\":{\"@types/node\":{\"specifier\":\"24.19.4\",\"version\":\"24.19.4\"}}},\"apps/storefront\":{\"devDependencies\":{\"@types/node\":{\"specifier\":\"24.19.4\",\"version\":\"24.19.4\"}}}},\"packages\":{\"unist-util-visit@5.0.0\":{\"resolution\":{\"integrity\":\"test-unist-util-visit-5.0.0\"}},\"@types/node@24.19.4\":{\"resolution\":{\"integrity\":\"test-@types/node-24.19.4\"}}},\"snapshots\":{\"unist-util-visit@5.0.0\":{},\"@types/node@24.19.4\":{}}}\n"
+    },
+    {
+      "operation": "invoke",
+      "args": [
+        "api",
+        "--hostname",
+        "github.com",
+        "-H",
+        "Accept: application/vnd.github.raw+json",
+        "repos/retroSoC/website/contents/package.json?ref=7777777777777777777777777777777777777777"
+      ],
+      "result": "{\"name\":\"retrosoc-website\",\"devDependencies\":{\"unist-util-visit\":\"5.2.0\"}}"
+    },
+    {
+      "operation": "invoke",
+      "args": [
+        "api",
+        "--hostname",
+        "github.com",
+        "-H",
+        "Accept: application/vnd.github.raw+json",
+        "repos/retroSoC/website/contents/pnpm-lock.yaml?ref=7777777777777777777777777777777777777777"
+      ],
+      "result": "---\n{\"lockfileVersion\":\"9.0\",\"pnpm\":\"12.25.1\"}\n---\n{\"lockfileVersion\":\"9.0\",\"settings\":{},\"importers\":{\".\":{\"devDependencies\":{\"unist-util-visit\":{\"specifier\":\"5.2.0\",\"version\":\"5.2.0\"}}},\"apps/backend\":{\"devDependencies\":{\"@types/node\":{\"specifier\":\"24.19.4\",\"version\":\"24.19.4\"}}},\"apps/storefront\":{\"devDependencies\":{\"@types/node\":{\"specifier\":\"24.19.4\",\"version\":\"24.19.4\"}}}},\"packages\":{\"unist-util-visit@5.2.0\":{\"resolution\":{\"integrity\":\"test-unist-util-visit-5.2.0\"}},\"@types/node@24.19.4\":{\"resolution\":{\"integrity\":\"test-@types/node-24.19.4\"}}},\"snapshots\":{\"unist-util-visit@5.2.0\":{},\"@types/node@24.19.4\":{}}}\n"
+    },
+    {
+      "operation": "request",
+      "args": [
+        "actions/workflows/verify.yml/runs?event=pull_request&head_sha=7777777777777777777777777777777777777777&per_page=100"
+      ],
+      "result": {
+        "workflow_runs": [
+          {
+            "id": 71000007,
+            "run_attempt": 1,
+            "path": ".github/workflows/verify.yml",
+            "event": "pull_request",
+            "head_sha": "7777777777777777777777777777777777777777",
+            "head_branch": "dependabot/npm_and_yarn/unist-util-visit-5.2.0",
+            "check_suite_id": 81000007,
+            "head_repository": {
+              "full_name": "retroSoC/website"
+            },
+            "pull_requests": [
+              {
+                "number": 7
+              }
+            ],
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      }
+    },
+    {
+      "operation": "request",
+      "args": [
+        "check-suites/81000007/check-runs?check_name=PR%20verification&filter=latest&per_page=100"
+      ],
+      "result": {
+        "check_runs": [
+          {
+            "name": "PR verification",
+            "head_sha": "7777777777777777777777777777777777777777",
+            "check_suite": {
+              "id": 81000007
+            },
+            "app": {
+              "id": 15368
+            },
+            "details_url": "https://github.com/retroSoC/website/actions/runs/71000007/job/710000071",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      }
+    },
+    {
+      "operation": "request",
+      "args": [
+        "actions/runs/71000007/attempts/1/jobs?per_page=100",
+        "--paginate",
+        "--slurp"
+      ],
+      "result": [
+        {
+          "total_count": 5,
+          "jobs": [
+            {
+              "id": 710000071,
+              "name": "PR verification",
+              "status": "completed",
+              "conclusion": "success",
+              "html_url": "https://github.com/retroSoC/website/actions/runs/71000007/job/710000071"
+            },
+            {
+              "id": 710000072,
+              "name": "Select checks",
+              "status": "completed",
+              "conclusion": "success",
+              "html_url": "https://github.com/retroSoC/website/actions/runs/71000007/job/710000072"
+            },
+            {
+              "id": 710000073,
+              "name": "Source checks",
+              "status": "completed",
+              "conclusion": "success",
+              "html_url": "https://github.com/retroSoC/website/actions/runs/71000007/job/710000073"
+            },
+            {
+              "id": 710000074,
+              "name": "Storefront build and HTTP smoke",
+              "status": "completed",
+              "conclusion": "success",
+              "html_url": "https://github.com/retroSoC/website/actions/runs/71000007/job/710000074"
+            },
+            {
+              "id": 710000075,
+              "name": "Backend build and event smoke",
+              "status": "completed",
+              "conclusion": "success",
+              "html_url": "https://github.com/retroSoC/website/actions/runs/71000007/job/710000075"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "operation": "request",
+      "args": ["git/commits/cccccccccccccccccccccccccccccccccccccccc"],
+      "result": {
+        "parents": [
+          {
+            "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          {
+            "sha": "7777777777777777777777777777777777777777"
+          }
+        ]
+      }
+    },
+    {
+      "operation": "invoke",
+      "args": [
+        "pr",
+        "checks",
+        "7",
+        "--repo",
+        "github.com/retroSoC/website",
+        "--required",
+        "--json",
+        "name,bucket,link"
+      ],
+      "result": "[{\"name\":\"PR verification\",\"bucket\":\"pass\",\"link\":\"https://github.com/retroSoC/website/actions/runs/71000007/job/710000071\"}]"
+    },
+    {
+      "operation": "invoke",
+      "args": [
+        "run",
+        "view",
+        "71000007",
+        "--repo",
+        "github.com/retroSoC/website",
+        "--job",
+        "710000071",
+        "--log"
+      ],
+      "result": "PR head: 7777777777777777777777777777777777777777\nChecked-out SHA: cccccccccccccccccccccccccccccccccccccccc\nScope: full\n"
+    },
+    {
+      "operation": "request",
+      "args": ["pulls/6"],
+      "result": {
+        "number": 6,
+        "state": "open",
+        "merged": false,
+        "draft": false,
+        "merge_commit_sha": "dddddddddddddddddddddddddddddddddddddddd",
+        "head": {
+          "ref": "dependabot/npm_and_yarn/types/node-26.6.11",
+          "sha": "6666666666666666666666666666666666666666",
+          "repo": {
+            "full_name": "retroSoC/website"
+          }
+        },
+        "base": {
+          "ref": "main",
+          "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "repo": {
+            "full_name": "retroSoC/website"
+          }
+        },
+        "user": {
+          "login": "dependabot[bot]",
+          "type": "Bot"
+        },
+        "mergeable": true,
+        "mergeable_state": "behind"
+      }
+    },
+    {
+      "operation": "request",
+      "args": [
+        "compare/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...6666666666666666666666666666666666666666?per_page=1",
+        "--jq",
+        "{baseSha:.merge_base_commit.sha, behind:.behind_by, files:[.files[]|{filename,status}]}"
+      ],
+      "result": {
+        "baseSha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "behind": 1,
+        "files": [
+          {
+            "filename": "apps/backend/package.json",
+            "status": "modified"
+          },
+          {
+            "filename": "apps/storefront/package.json",
+            "status": "modified"
+          },
+          {
+            "filename": "pnpm-lock.yaml",
+            "status": "modified"
+          }
+        ]
+      }
+    },
+    {
+      "operation": "invoke",
+      "args": [
+        "api",
+        "--hostname",
+        "github.com",
+        "-H",
+        "Accept: application/vnd.github.raw+json",
+        "repos/retroSoC/website/contents/apps/backend/package.json?ref=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      ],
+      "result": "{\"name\":\"@retrosoc/backend\",\"devDependencies\":{\"@types/node\":\"24.19.4\"}}"
+    },
+    {
+      "operation": "invoke",
+      "args": [
+        "api",
+        "--hostname",
+        "github.com",
+        "-H",
+        "Accept: application/vnd.github.raw+json",
+        "repos/retroSoC/website/contents/apps/storefront/package.json?ref=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      ],
+      "result": "{\"name\":\"@retrosoc/storefront\",\"devDependencies\":{\"@types/node\":\"24.19.4\"}}"
+    },
+    {
+      "operation": "invoke",
+      "args": [
+        "api",
+        "--hostname",
+        "github.com",
+        "-H",
+        "Accept: application/vnd.github.raw+json",
+        "repos/retroSoC/website/contents/pnpm-lock.yaml?ref=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      ],
+      "result": "---\n{\"lockfileVersion\":\"9.0\",\"pnpm\":\"12.25.1\"}\n---\n{\"lockfileVersion\":\"9.0\",\"settings\":{},\"importers\":{\".\":{\"devDependencies\":{\"unist-util-visit\":{\"specifier\":\"5.0.0\",\"version\":\"5.0.0\"}}},\"apps/backend\":{\"devDependencies\":{\"@types/node\":{\"specifier\":\"24.19.4\",\"version\":\"24.19.4\"}}},\"apps/storefront\":{\"devDependencies\":{\"@types/node\":{\"specifier\":\"24.19.4\",\"version\":\"24.19.4\"}}}},\"packages\":{\"unist-util-visit@5.0.0\":{\"resolution\":{\"integrity\":\"test-unist-util-visit-5.0.0\"}},\"@types/node@24.19.4\":{\"resolution\":{\"integrity\":\"test-@types/node-24.19.4\"}}},\"snapshots\":{\"unist-util-visit@5.0.0\":{},\"@types/node@24.19.4\":{}}}\n"
+    },
+    {
+      "operation": "invoke",
+      "args": [
+        "api",
+        "--hostname",
+        "github.com",
+        "-H",
+        "Accept: application/vnd.github.raw+json",
+        "repos/retroSoC/website/contents/apps/backend/package.json?ref=6666666666666666666666666666666666666666"
+      ],
+      "result": "{\"name\":\"@retrosoc/backend\",\"devDependencies\":{\"@types/node\":\"26.6.11\"}}"
+    },
+    {
+      "operation": "invoke",
+      "args": [
+        "api",
+        "--hostname",
+        "github.com",
+        "-H",
+        "Accept: application/vnd.github.raw+json",
+        "repos/retroSoC/website/contents/apps/storefront/package.json?ref=6666666666666666666666666666666666666666"
+      ],
+      "result": "{\"name\":\"@retrosoc/storefront\",\"devDependencies\":{\"@types/node\":\"26.6.11\"}}"
+    },
+    {
+      "operation": "invoke",
+      "args": [
+        "api",
+        "--hostname",
+        "github.com",
+        "-H",
+        "Accept: application/vnd.github.raw+json",
+        "repos/retroSoC/website/contents/pnpm-lock.yaml?ref=6666666666666666666666666666666666666666"
+      ],
+      "result": "---\n{\"lockfileVersion\":\"9.0\",\"pnpm\":\"12.25.1\"}\n---\n{\"lockfileVersion\":\"9.0\",\"settings\":{},\"importers\":{\".\":{\"devDependencies\":{\"unist-util-visit\":{\"specifier\":\"5.0.0\",\"version\":\"5.0.0\"}}},\"apps/backend\":{\"devDependencies\":{\"@types/node\":{\"specifier\":\"26.6.11\",\"version\":\"26.6.11\"}}},\"apps/storefront\":{\"devDependencies\":{\"@types/node\":{\"specifier\":\"26.6.11\",\"version\":\"26.6.11\"}}}},\"packages\":{\"unist-util-visit@5.0.0\":{\"resolution\":{\"integrity\":\"test-unist-util-visit-5.0.0\"}},\"@types/node@26.6.11\":{\"resolution\":{\"integrity\":\"test-@types/node-26.6.11\"}}},\"snapshots\":{\"unist-util-visit@5.0.0\":{},\"@types/node@26.6.11\":{}}}\n"
+    },
+    {
+      "operation": "request",
+      "args": [
+        "actions/workflows/verify.yml/runs?event=pull_request&head_sha=6666666666666666666666666666666666666666&per_page=100"
+      ],
+      "result": {
+        "workflow_runs": [
+          {
+            "id": 71000006,
+            "run_attempt": 1,
+            "path": ".github/workflows/verify.yml",
+            "event": "pull_request",
+            "head_sha": "6666666666666666666666666666666666666666",
+            "head_branch": "dependabot/npm_and_yarn/types/node-26.6.11",
+            "check_suite_id": 81000006,
+            "head_repository": {
+              "full_name": "retroSoC/website"
+            },
+            "pull_requests": [
+              {
+                "number": 6
+              }
+            ],
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      }
+    },
+    {
+      "operation": "request",
+      "args": [
+        "check-suites/81000006/check-runs?check_name=PR%20verification&filter=latest&per_page=100"
+      ],
+      "result": {
+        "check_runs": [
+          {
+            "name": "PR verification",
+            "head_sha": "6666666666666666666666666666666666666666",
+            "check_suite": {
+              "id": 81000006
+            },
+            "app": {
+              "id": 15368
+            },
+            "details_url": "https://github.com/retroSoC/website/actions/runs/71000006/job/710000061",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      }
+    },
+    {
+      "operation": "request",
+      "args": [
+        "actions/runs/71000006/attempts/1/jobs?per_page=100",
+        "--paginate",
+        "--slurp"
+      ],
+      "result": [
+        {
+          "total_count": 5,
+          "jobs": [
+            {
+              "id": 710000061,
+              "name": "PR verification",
+              "status": "completed",
+              "conclusion": "success",
+              "html_url": "https://github.com/retroSoC/website/actions/runs/71000006/job/710000061"
+            },
+            {
+              "id": 710000062,
+              "name": "Select checks",
+              "status": "completed",
+              "conclusion": "success",
+              "html_url": "https://github.com/retroSoC/website/actions/runs/71000006/job/710000062"
+            },
+            {
+              "id": 710000063,
+              "name": "Source checks",
+              "status": "completed",
+              "conclusion": "success",
+              "html_url": "https://github.com/retroSoC/website/actions/runs/71000006/job/710000063"
+            },
+            {
+              "id": 710000064,
+              "name": "Storefront build and HTTP smoke",
+              "status": "completed",
+              "conclusion": "success",
+              "html_url": "https://github.com/retroSoC/website/actions/runs/71000006/job/710000064"
+            },
+            {
+              "id": 710000065,
+              "name": "Backend build and event smoke",
+              "status": "completed",
+              "conclusion": "success",
+              "html_url": "https://github.com/retroSoC/website/actions/runs/71000006/job/710000065"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "operation": "request",
+      "args": ["git/commits/dddddddddddddddddddddddddddddddddddddddd"],
+      "result": {
+        "parents": [
+          {
+            "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          },
+          {
+            "sha": "6666666666666666666666666666666666666666"
+          }
+        ]
+      }
+    },
+    {
+      "operation": "invoke",
+      "args": [
+        "pr",
+        "checks",
+        "6",
+        "--repo",
+        "github.com/retroSoC/website",
+        "--required",
+        "--json",
+        "name,bucket,link"
+      ],
+      "result": "[{\"name\":\"PR verification\",\"bucket\":\"pass\",\"link\":\"https://github.com/retroSoC/website/actions/runs/71000006/job/710000061\"}]"
+    },
+    {
+      "operation": "invoke",
+      "args": [
+        "run",
+        "view",
+        "71000006",
+        "--repo",
+        "github.com/retroSoC/website",
+        "--job",
+        "710000061",
+        "--log"
+      ],
+      "result": "PR head: 6666666666666666666666666666666666666666\nChecked-out SHA: dddddddddddddddddddddddddddddddddddddddd\nScope: full\n"
+    }
+  ]
+}

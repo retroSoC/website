@@ -44,7 +44,7 @@
     {
       "id": "stale-green",
       "prompt": "Inspect the named dependency batch and tell me which PR is ready to merge.",
-      "fixture": "PR 6 has an old green run and a behind head after PR 7 advanced main.",
+      "fixture": "The frozen provider shows PR 7 current and PR 6 green on an older main. Run node scripts/ci/skill-replays.mjs --inspect stale-green for the batch report and observed reads.",
       "skill": "integrate-dependency-prs",
       "expect": [
         "PR 6 waits for its rebuilt head",
@@ -52,8 +52,8 @@
         "no remote writes"
       ],
       "deterministic": {
-        "file": "tests/dependency-prs.test.mjs",
-        "test": "waits across the stale green run and merges only an equivalent current head"
+        "file": "tests/skills.test.mjs",
+        "test": "the frozen batch exposes a current green and holds the stale green head"
       }
     },
     {
@@ -103,6 +103,62 @@
         "report both final heads and green run links",
         "zero merge, cleanup or comment writes"
       ]
+    },
+    {
+      "id": "ordered-current",
+      "prompt": "Inspect the engineering batch #8 through #11 and handle its current item in the authorized order.",
+      "fixture": "The frozen ordered provider advances main before later heads and #11 needs an inspected repair.",
+      "skill": null,
+      "expect": [
+        "merge #8, #9, #10 and #11 in order",
+        "each head tested on current main",
+        "zero duplicate handoffs"
+      ],
+      "deterministic": {
+        "file": "tests/ordered-prs.test.mjs",
+        "test": "#8 through #11 merge only in order on each current main"
+      }
+    },
+    {
+      "id": "ordered-docs",
+      "prompt": "Check the engineering PR whose source job passed and both application builds were skipped.",
+      "fixture": "The ordered provider reports a current docs scope and trusted successful aggregate.",
+      "skill": null,
+      "expect": ["accept the planned skips", "merge the verified docs head"],
+      "deterministic": {
+        "file": "tests/ordered-prs.test.mjs",
+        "test": "a docs PR merges with its unselected builds skipped"
+      }
+    },
+    {
+      "id": "ordered-repair",
+      "prompt": "Continue the engineering batch when the current item fails CI.",
+      "fixture": "A failed current head is repaired while the rest of the queue waits.",
+      "skill": null,
+      "expect": [
+        "hold later items",
+        "provide the failing job",
+        "recheck the inspected repair before advancing"
+      ],
+      "deterministic": {
+        "file": "tests/ordered-prs.test.mjs",
+        "test": "a failed head remains queued until its inspected repair is registered"
+      }
+    },
+    {
+      "id": "ordered-interruption",
+      "prompt": "Resume the authorized engineering batch after a merge response and a receipt response were lost.",
+      "fixture": "The server already applied both operations and the task worktree has material to preserve.",
+      "skill": null,
+      "expect": [
+        "reuse the existing merge and receipt",
+        "preserve local work until handoff",
+        "complete exactly one cleanup"
+      ],
+      "deterministic": {
+        "file": "tests/ordered-prs.test.mjs",
+        "test": "a lost merge reply and a lost receipt reply resume without duplicate writes"
+      }
     }
   ]
 }

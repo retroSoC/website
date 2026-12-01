@@ -23,6 +23,8 @@ Read the [US response](http://127.0.0.1:3101/api/catalog?lang=en&market=us) or [
 
 ## Use two worktrees
 
+On Windows, use short temporary worktree paths such as `%TEMP%\r3\a` to leave room for the nested pnpm store. The merged-task audit reports recognized build and install paths separately from handoff material. Inspect the provenance and contents of each path before removing generated output. Personal files inside an ignored directory still belong to the task owner.
+
 Run frozen installation in each checkout. Start the first with `--port=3101` and the second with `--port=3102`. Each has its own Next.js development directory. Compare the namespace printed by each launcher and the product IDs returned for the same SKU. Restarting a worktree gives the same IDs. Different worktrees and GitHub Actions runs derive separate namespaces. To select one explicitly, use a unique lowercase `FIXTURE_NAMESPACE` of up to 63 letters, digits or hyphens, starting with a letter or digit.
 
 ## Diagnose a refused environment
