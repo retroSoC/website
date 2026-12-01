@@ -3,9 +3,26 @@ import { test } from "node:test";
 import {
   classify,
   commandsFor,
+  needsDocsReplay,
   pathsFromDiff,
 } from "../scripts/ci/check-plan.mjs";
 import { verifyResults } from "../scripts/ci/verification.mjs";
+
+test("the full docs replay is selected for its verification inputs", () => {
+  assert.equal(
+    needsDocsReplay(["README.md", "docs/engineering/guide.md"]),
+    false,
+  );
+  assert.equal(needsDocsReplay(["apps/backend/package.json"]), false);
+  for (const path of [
+    ".agents/skills/verify-website-change/SKILL.md",
+    "scripts/verify-change.mjs",
+    "tests/replays/docs-only.test.mjs",
+  ]) {
+    assert.equal(needsDocsReplay(["README.md", path]), true, path);
+    assert.equal(classify([path]), "full", path);
+  }
+});
 
 test("merge-base changes choose the necessary checks", () => {
   for (const [paths, scope] of [

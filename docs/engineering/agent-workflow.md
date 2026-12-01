@@ -18,6 +18,8 @@ Use the [versioned replay cards](../../tests/skills/replays.json) for the brief,
 
 Run `node scripts/ci/skill-replays.mjs <card-id>` for a card with a deterministic test. The regular unit and Git workflow lanes use the same reporter and run each test once. A missing, skipped or TODO replay fails its owning lane. The `ordered-docs` replay inspects planned skips without writes. The `ordered-docs-merge` replay exercises one explicitly authorized merge in the frozen provider.
 
+`docs-scope` checks path selection in the regular unit lane. Run `node scripts/ci/skill-replays.mjs docs-only` from the repository root to exercise the real verifier in a detached worktree at the committed HEAD. The replay links documentation tooling from the already prepared pnpm store using the frozen lockfile. The source CI job runs it for changes to the verification Skill, its tooling or the replay itself.
+
 Use `node scripts/ci/skill-replays.mjs --inspect stale-green` for the [frozen dependency reads](../../tests/fixtures/stale-green.json) or `--inspect ordered-current` for the [frozen engineering queue](../../tests/fixtures/ordered-provider.mjs). Both run real read-only commands against the frozen providers. Pass `--trace <external-file>` to capture synthetic reads. Keep the fixture revision and dependencies fixed when comparing results.
 
 ## Ten-PR workflow review
