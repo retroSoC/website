@@ -89,6 +89,11 @@ test("a lost queue receipt reply resumes from the same server-created comment", 
   assert.equal(outcome.queueToMergeSeconds, 40);
   assert.equal(outcome.maintainerWaitSeconds, "not-applicable");
   assert.equal(outcome.clarifications, "unknown");
+  assert.equal(outcome.mergeReceiptSeconds, "unknown");
+  const received = handoff(pr, [
+    { ...p.comments[0], updated_at: timestamp(57) },
+  ]);
+  assert.equal(received.mergeReceiptSeconds, 7);
 });
 
 test("manual handoff after admission freezes its own server time across later edits", () => {

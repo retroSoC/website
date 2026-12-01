@@ -15,18 +15,31 @@ const failedVerification = new Set([
 
 export const reviewWindowSize = 10;
 
+export function compareMerges(left, right) {
+  return (
+    Date.parse(left.merged_at) - Date.parse(right.merged_at) ||
+    left.number - right.number
+  );
+}
+
+function mergeBoundary(value) {
+  return typeof value === "string"
+    ? { merged_at: value, number: Number.MAX_SAFE_INTEGER }
+    : value;
+}
+
 export function windowPulls(pulls, after, through, limit = reviewWindowSize) {
   const distinct = new Map(pulls.map((pr) => [pr.number, pr]));
+  const lower = mergeBoundary(after);
+  const upper = mergeBoundary(through);
   const ordered = [...distinct.values()]
     .filter(
       (pr) =>
         pr.merged_at &&
-        (!after || pr.merged_at > after) &&
-        pr.merged_at <= through,
+        (!lower || compareMerges(pr, lower) > 0) &&
+        compareMerges(pr, upper) <= 0,
     )
-    .sort(
-      (a, b) => a.merged_at.localeCompare(b.merged_at) || a.number - b.number,
-    );
+    .sort(compareMerges);
   return after ? ordered.slice(0, limit) : ordered.slice(-limit);
 }
 
@@ -201,6 +214,11 @@ export function handoff(pr, timeline) {
     queueToMergeSeconds: queueAt
       ? elapsed(queueAt, pr.merged_at)
       : manual && !receipt?.mergeSha
+        ? NA
+        : UNKNOWN,
+    mergeReceiptSeconds: receipt?.mergeSha
+      ? elapsed(pr.merged_at, comments[0].updated_at)
+      : manual
         ? NA
         : UNKNOWN,
     readySource:
@@ -440,6 +458,7 @@ export function reviewTotals(pulls) {
     handoffSamples: {
       manualWait: sampleCounts(pulls.map((pr) => pr.maintainerWaitSeconds)),
       queueToMerge: sampleCounts(pulls.map((pr) => pr.queueToMergeSeconds)),
+      mergeReceipt: sampleCounts(pulls.map((pr) => pr.mergeReceiptSeconds)),
     },
     uncertainAttempts: all.length - attempts.length,
     mergedPullRequests: pulls.length,
