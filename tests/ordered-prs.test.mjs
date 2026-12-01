@@ -142,6 +142,56 @@ test("a base advance or new required result invalidates a previously green obser
   }
 });
 
+test("a visible successful merge reaches reconciliation without a fixed wait", async () => {
+  const f = orderedFixture([8]);
+  const result = await apply(f, [8], {
+    sleep() {
+      assert.fail("The confirmed merge should not sleep");
+    },
+  });
+  assert.equal(result.status, "complete");
+  assert.equal(operations(f, "merge").length, 1);
+  assert.equal(operations(f, "edit-comment").length, 1);
+});
+
+test("an accepted merge waits for visibility and resumes without resubmitting", async () => {
+  const f = orderedFixture([8]);
+  const inspect = f.client.inspect;
+  const open = inspect(8);
+  const waits = [];
+  let readsWhileHidden = 0;
+  let hidden = true;
+  f.client.inspect = (number) => {
+    const current = inspect(number);
+    if (current.pr.merged && hidden) {
+      readsWhileHidden++;
+      return open;
+    }
+    return current;
+  };
+  const delayed = await apply(f, [8], {
+    timeout: 1,
+    sleep(ms) {
+      waits.push(ms);
+      return f.sleep(ms);
+    },
+  });
+  assert.equal(delayed.status, "timeout");
+  assert.match(delayed.reason, /accepted the merge/);
+  assert.deepEqual(waits, [1000]);
+  assert.equal(readsWhileHidden, 2);
+  assert.equal(operations(f, "merge").length, 1);
+  assert.equal(f.store.read().items[0].mergeSubmitted, true);
+
+  hidden = false;
+  f.advance(hash("d"));
+  assert.equal((await apply(f, [8])).status, "complete");
+  assert.equal(operations(f, "merge").length, 1);
+  assert.equal(operations(f, "edit-comment").length, 1);
+  assert.equal(operations(f, "cleanup").length, 1);
+  assert.equal(f.store.read().items[0].mergeSubmitted, undefined);
+});
+
 test("only the reviewed server merge tree from the expected parents is adopted", async () => {
   const f = orderedFixture([8, 9]);
   f.knobs.onUpdate = (_p, commit) => {
