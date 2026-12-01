@@ -39,7 +39,14 @@ Dependabot's SemVer ignore rules apply to routine version candidates. The [Depen
 | `findings` | 1    | Review each advisory source and affected package. Evaluate fixes, including a cross-boundary migration if needed, in a separate change. |
 | `unknown`  | 2    | Check toolchain or registry availability and retry. Use the run link to track missing evidence.                                         |
 
-Raw registry messages and dependency paths stay out of the report. The advisory workflow runs separately from the PR verification gate. Its next scheduled run on the default branch provides the hosted result. [pnpm audit](https://pnpm.io/cli/audit)
+Raw registry messages and dependency paths stay out of the report. The advisory workflow runs independently of PR verification. [pnpm audit](https://pnpm.io/cli/audit)
+
+The first hosted registry check completed on 2026-12-01 at 13:56:38 UTC on `40554c09340eb2aa4f01f4d7fabe160ede5a9d34`. It reported `findings` for lockfile SHA-256 `ba89f9d9bfe709bd82942b25a45893f3eab38f42b1d99a8018cfdec1edb6dc75`. The local audit returned the same two moderate findings. The dependency maintainer owns both records. [Actions run](https://github.com/retroSoC/website/actions/runs/46661722642/attempts/1)
+
+- `ajv@8.13.0` is in the Medusa production dependency graph through the dashboard resolver and migration tooling. Reassess when the parent dependency graph admits the patched 8.x release or staging establishes exposure. [GHSA-2g4f-4pwh-qvx6](https://github.com/advisories/GHSA-2g4f-4pwh-qvx6) · [#27](https://github.com/retroSoC/website/issues/27)
+- `glob@14.0.2` is in the Medusa production dependency graph through its CLI, admin bundler and framework. Reassess when the graph resolves `14.0.6` or later or staging identifies affected use. [GHSA-qxr8-q827-836c](https://github.com/advisories/GHSA-qxr8-q827-836c) · [#28](https://github.com/retroSoC/website/issues/28)
+
+Deployed reachability is unverified for both findings. Record later observations on the existing issue for each advisory ID.
 
 ## Build evidence
 
