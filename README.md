@@ -34,6 +34,8 @@ Run `node scripts/verify-change.mjs --plan` to see the selected scope, reasons a
 
 Full verification also runs `pnpm test:workflow` to exercise Git cleanup in disposable repositories. GitHub Actions uses the same selector and commands, with separate web and backend runners. The required `PR verification` summary records the PR head, checked-out SHA, job results and selection reasons. An up-to-date PR targeting `main` must pass this check. See the [dependency matrix](docs/engineering/dependency-matrix.md) for pins and validation evidence, and the [verification skill](.agents/skills/verify-website-change/SKILL.md) for handoff. Commerce runtime, identity, transactions and deployment are later milestones.
 
+After opening a PR, follow the [ordered merge workflow](AGENTS.md#merge-pull-requests-in-order) through CI, any repairs, and branch cleanup.
+
 ## Integrate dependency PRs
 
 From a checkout with frozen dependencies, use `node scripts/dependency-prs.mjs <pr...>` for the named batch's read-only JSON report. The [dependency integration skill](.agents/skills/integrate-dependency-prs/SKILL.md) explains how to bind current authorization to the reported transitions, handle a new head, and resume safely. Publish the report or change remote state only with the maintainer's authorization for that batch.

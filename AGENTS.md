@@ -6,7 +6,18 @@ The Next.js storefront owns public pages and documentation. Consult the installe
 
 Use one short-lived branch per reviewable change. Use a separate worktree for simultaneous edits. Run `pnpm run doctor`, `pnpm verify:fast`, `pnpm build`, `pnpm smoke:web` and `pnpm smoke:event` for shared contract, bootstrap or dependency changes. Report the exact commands, results, outstanding cases and recovery implications in the PR.
 
-Give each task an owner, a base SHA, write paths and an observable acceptance condition in the [task card](.github/ISSUE_TEMPLATE/task.md). Assign one writer per shared contract, lockfile or CI selector. Independent read-only checks may run alongside implementation. Use the [verification skill](.agents/skills/verify-website-change/SKILL.md) to select checks and hand off evidence. The maintainer decides merges and high-impact changes.
+Give each task an owner, a base SHA, write paths and an observable acceptance condition in the [task card](.github/ISSUE_TEMPLATE/task.md). Assign one writer per shared contract, lockfile or CI selector. Independent read-only checks may run alongside implementation. Use the [verification skill](.agents/skills/verify-website-change/SKILL.md) to select checks and hand off evidence.
+
+## Merge pull requests in order
+
+After opening a PR for an authorized change, follow it through CI and automatically merge it into `main` once the checks pass. Honor an explicit request to leave a PR in draft, hold it, or hand it off for review.
+
+1. Process the PRs opened for the task or assigned for merging in ascending PR number, unless the maintainer specifies an order. Handle the current PR's repairs and merge before advancing to the next.
+2. Read the latest remote `main` and the current PR head. Bring a behind branch up to date. Wait for the GitHub Actions `PR verification` gate and all other required checks to pass for that head tested against that base.
+3. If the current PR has a conflict or failed check, inspect the failure, repair it within scope and obtain a fresh CI result. Keep later PRs queued. If the repair needs a maintainer decision, report the blocking PR and its evidence.
+4. Immediately before merging, recheck the base, head and required results. If either ref moved, repeat step 2. Squash-merge under branch protection with `gh pr merge <number> --squash --match-head-commit <verified-head>`. Confirm GitHub reports the PR merged into `main` before processing the next one.
+
+After the batch, fast-forward local `main` and follow the [merged-task cleanup](#finish-a-merged-task) for each completed PR.
 
 ## Finish a merged task
 
