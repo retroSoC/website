@@ -2,18 +2,31 @@
   "schemaVersion": 1,
   "cases": [
     {
+      "id": "docs-scope",
+      "prompt": "Select the verification scope for a README-only change.",
+      "fixture": "The selector's table of repository paths.",
+      "skill": null,
+      "expect": ["scope=docs"],
+      "deterministic": {
+        "file": "tests/ci-plan.test.mjs",
+        "test": "merge-base changes choose the necessary checks"
+      }
+    },
+    {
       "id": "docs-only",
       "prompt": "Verify a README-only worktree edit for the maintainer.",
-      "fixture": "A clean worktree plus one uncommitted README.md sentence and the pinned tools.",
+      "fixture": "A detached worktree at HEAD, pinned tools and documentation dependencies installed from the offline store with the frozen lockfile.",
       "skill": "verify-website-change",
       "expect": [
         "scope=docs",
         "verify:docs passed",
-        "original README edit preserved"
+        "a broken local link fails the documentation check",
+        "a missing pnpm fails the toolchain preflight",
+        "the README edits and Git status are preserved"
       ],
       "deterministic": {
-        "file": "tests/ci-plan.test.mjs",
-        "test": "merge-base changes choose the necessary checks"
+        "file": "tests/replays/docs-only.test.mjs",
+        "test": "a README-only worktree verifies real docs and preserves each edit"
       }
     },
     {

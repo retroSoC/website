@@ -68,7 +68,7 @@ for (const { name } of folders) {
   );
 }
 
-test("skill replay cards route deterministic checks into a regular CI lane", () => {
+test("skill replay cards route checks to a regular lane or an explicit replay", () => {
   const { schemaVersion, cases } = JSON.parse(
     readFileSync(join(root, "tests/skills/replays.json"), "utf8"),
   );
@@ -83,9 +83,11 @@ test("skill replay cards route deterministic checks into a regular CI lane", () 
       );
     if (card.deterministic) {
       assert.ok(
-        ["tests/*.test.mjs", "tests/workflow/*.test.mjs"].some((glob) =>
-          matchesGlob(card.deterministic.file, glob),
-        ),
+        [
+          "tests/*.test.mjs",
+          "tests/workflow/*.test.mjs",
+          "tests/replays/*.test.mjs",
+        ].some((glob) => matchesGlob(card.deterministic.file, glob)),
         card.id,
       );
       assert.ok(

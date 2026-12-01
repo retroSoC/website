@@ -22,6 +22,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       scope: ${{ steps.diff.outputs.scope }}
+      docs-replay: ${{ steps.diff.outputs.docs-replay }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,6 +53,9 @@ jobs:
       - env:
           SCOPE: ${{ needs.plan.outputs.scope }}
         run: node scripts/verify-change.mjs --job quality --scope "$SCOPE"
+      - name: Replay a README-only change
+        if: needs.plan.outputs.docs-replay == 'true'
+        run: node scripts/ci/skill-replays.mjs docs-only
 
   web:
     name: Storefront build and HTTP smoke

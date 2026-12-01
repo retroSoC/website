@@ -14,6 +14,7 @@ import {
   changedPaths,
   classify,
   commandsFor,
+  needsDocsReplay,
   pathScope,
 } from "./ci/check-plan.mjs";
 
@@ -139,6 +140,7 @@ function main() {
   const binary = inspectToolchain();
   if (values.toolchain) return binary ? 0 : 1;
   let scope = values.scope;
+  let docsReplay = false;
   if (values.job !== undefined || scope !== undefined) {
     if (
       !["quality", "web", "backend"].includes(values.job) ||
@@ -174,6 +176,7 @@ function main() {
       );
     }
     scope = classify(changes.paths);
+    docsReplay = needsDocsReplay(changes.paths);
     console.log(
       "Merge base " +
         changes.mergeBase +
@@ -215,7 +218,10 @@ function main() {
   if (!binary) return 1;
   if (values.plan) {
     if (process.env.GITHUB_OUTPUT && values.head)
-      appendFileSync(process.env.GITHUB_OUTPUT, "scope=" + scope + "\n");
+      appendFileSync(
+        process.env.GITHUB_OUTPUT,
+        `scope=${scope}\ndocs-replay=${docsReplay}\n`,
+      );
     return 0;
   }
   for (const command of commands) {

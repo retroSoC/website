@@ -114,6 +114,24 @@ export function commandsFor(scope) {
   };
 }
 
+const docsReplayInputs = new Set([
+  ".agents/skills/verify-website-change/SKILL.md",
+  ".github/actions/setup-workspace/action.yml",
+  ".github/workflows/verify.yml",
+  ".node-version",
+  "package.json",
+  "scripts/ci/check-plan.mjs",
+  "scripts/ci/skill-replays.mjs",
+  "scripts/markdown-links.mjs",
+  "scripts/verify-change.mjs",
+  "tests/replays/docs-only.test.mjs",
+  "tests/skills/replays.json",
+]);
+
+export function needsDocsReplay(paths) {
+  return paths.some((path) => docsReplayInputs.has(path));
+}
+
 if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
