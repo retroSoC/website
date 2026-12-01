@@ -57,6 +57,8 @@ function validateCheckpoint(state) {
                 i.proof.runId +
                 "/attempts/" +
                 i.proof.attempt)) &&
+        (i.mergeSubmitted === undefined ||
+          (i.mergeSubmitted === true && i.proof)) &&
         (!i.mergeSha || sha(i.mergeSha)) &&
         (!i.cleaned || sha(i.mergeSha)) &&
         (!i.sync ||
@@ -258,8 +260,10 @@ export async function runOrdered(
   const deadline = now() + timeout * 1000;
   const wait = () => sleep(Math.min(10000, Math.max(0, deadline - now())));
   for (const row of state.items) {
+    let observedMerge;
     for (;;) {
-      const item = client.inspect(row.number);
+      const item = observedMerge ?? client.inspect(row.number);
+      observedMerge = undefined;
       verifyItem(item, row);
       const original = row.heads.at(-1);
       if (row.kind === "dependency") {
@@ -343,6 +347,7 @@ export async function runOrdered(
         row.heads.push(item.headSha);
         delete row.sync;
         delete row.proof;
+        delete row.mergeSubmitted;
         save("inspect", row, item);
       }
       if (item.pr.merged) {
@@ -365,6 +370,7 @@ export async function runOrdered(
             evidence = savedProof.url;
           client.receipt(item, "merged", evidence);
           row.mergeSha = item.pr.merge_commit_sha;
+          delete row.mergeSubmitted;
           save("advance", row, item);
         }
         break;
@@ -386,6 +392,18 @@ export async function runOrdered(
         }
         row.admitted = true;
         save("inspect", row, item);
+      }
+      if (row.mergeSubmitted) {
+        if (now() >= deadline)
+          return pause(
+            "timeout",
+            row,
+            item,
+            "GitHub accepted the merge. Resume the same batch to confirm it.",
+          );
+        save("confirm-merge", row, item);
+        await wait();
+        continue;
       }
       if (now() >= deadline)
         return pause(
@@ -437,7 +455,7 @@ export async function runOrdered(
         }
       } else if (gate.state === "ready") {
         save("check-for-merge", row, item);
-        client.merge(item, gate, (fresh) => {
+        const submitted = client.merge(item, gate, (fresh) => {
           row.proof = {
             base: item.main,
             head: item.headSha,
@@ -448,6 +466,15 @@ export async function runOrdered(
           };
           save("merge", row, item);
         });
+        if (submitted) {
+          row.mergeSubmitted = true;
+          save("confirm-merge", row, item);
+          const observed = client.inspect(row.number);
+          if (observed.pr.merged) {
+            observedMerge = observed;
+            continue;
+          }
+        }
       } else if (gate.state === "wait") save("wait", row, item);
       else throw new Error("Unsupported GitHub gate state: " + gate.state);
       await wait();

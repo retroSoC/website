@@ -214,6 +214,7 @@ export function orderedGithub({
         "--match-head-commit",
         item.headSha,
       );
+      return true;
     },
     receipt(item, phase, url) {
       if (phase === "at-head") {
