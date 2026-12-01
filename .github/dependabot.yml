@@ -8,7 +8,22 @@ updates:
     ignore:
       # Historical v1 consumer used for compatibility tests.
       - dependency-name: zod-v1-baseline
+      # The dependency matrix records the peer ranges and when to revisit them.
+      - dependency-name: eslint
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@eslint/js"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: typescript
+        update-types:
+          ["version-update:semver-minor", "version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     groups:
+      eslint-toolchain:
+        applies-to: version-updates
+        patterns:
+          - eslint
+          - "@eslint/js"
       next-react:
         patterns:
           - next
@@ -17,8 +32,6 @@ updates:
           - react-dom
           - "@types/react*"
           - eslint-config-next
-          - eslint
-          - "@eslint/js"
           - tailwind-merge
       medusa:
         patterns:

@@ -19,6 +19,26 @@ The pnpm 12 lockfile includes a boot document for the pinned package manager. De
 
 The shared contracts workspace directly pins [Zod 4.6.7 (MIT)](https://github.com/colinhacks/zod). Both applications resolve its compiled CommonJS entry and TypeScript declarations through `workspace:*`. The storefront uses `@next/env` 16.4.6 (MIT) for the same environment loading as Next, and `server-only` 0.0.1 (MIT) to keep its catalog reader on the server.
 
+## Routine upgrades and advisories
+
+The repository maintainer owns the following version-update boundaries. Dependabot groups `eslint` and `@eslint/js` into one weekly PR. Keep strict peer checks enabled. The updater logs recorded rejected ESLint 10 and TypeScript 7 candidates alongside two successful PR creations. Link the base SHA, candidate, blocking peer and updater run to one migration task per toolchain when a candidate crosses a boundary. Reuse the task when another scan reports the same conflict. [Updater run](https://github.com/retroSoC/website/actions/runs/46562936116) · [Dependabot options](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#ignore)
+
+| Dependency                | Routine updates                 | Reopen the migration when                                                                                                                                                                     |
+| ------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `eslint` and `@eslint/js` | Both on 9.x                     | The installed Next lint stack accepts the target major. Its `eslint-plugin-react` 7.37.5 peer list ends at `^9.7`. Rehearse the pair together with frozen installation and full verification. |
+| `typescript`              | 6.0.x patches                   | The installed `typescript-eslint` 8.74.0 peer range (`>=4.8.4 <6.1.0`) admits the candidate. Check the other consumers and run the full suite against that version.                           |
+| `@types/node`             | Within the selected types major | The maintainer selects a new Node runtime major and verifies the types in both applications as part of that toolchain change.                                                                 |
+
+Dependabot's SemVer ignore rules apply to routine version candidates. The [Dependency advisories workflow](../../.github/workflows/dependency-advisories.yml) runs weekly on Tuesday at 06:17 UTC and on manual dispatch. It queries the checked-out lockfile with `pnpm audit --json` under read-only repository permissions. The maintainer can run the identical check locally with `node scripts/ci/dependency-advisories.mjs`. Its JSON output and Actions summary contain the lockfile SHA-256 and the following outcomes.
+
+| Result     | Exit | Maintainer action                                                                                                                       |
+| ---------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `clear`    | 0    | Record a complete registry response with zero reported advisories.                                                                      |
+| `findings` | 1    | Review each advisory source and affected package. Evaluate fixes, including a cross-boundary migration if needed, in a separate change. |
+| `unknown`  | 2    | Check toolchain or registry availability and retry. Use the run link to track missing evidence.                                         |
+
+Raw registry messages and dependency paths stay out of the report. The advisory workflow runs separately from the PR verification gate. Its next scheduled run on the default branch provides the hosted result. [pnpm audit](https://pnpm.io/cli/audit)
+
 ## Build evidence
 
 On 2026-12-01 an isolated Windows x64 checkout at `767c548f4fbd32a7633078a460f105944e47226a` rehearsed a grouped patch with Node 24.22.3 and pnpm 12.25.1. After updating the pnpm pin, `pnpm install --lockfile-only --no-frozen-lockfile` migrated the lockfile. `pnpm add -Dw --save-exact --lockfile-only @eslint/js@9.39.5 eslint@9.39.5` updated both packages from 9.39.4. Frozen install, both ordinary and fixture doctor, fast verification, both production builds and both smoke commands passed. The frozen install took 49 seconds, the build 223 seconds and the smoke commands 7 seconds combined. The rehearsal exercised the existing ESLint 9 compatibility line. A dependency update PR owns adoption of that patch. [ESLint release](https://registry.npmjs.org/eslint/9.39.5)
