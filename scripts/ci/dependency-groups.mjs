@@ -117,7 +117,7 @@ function transition({ dependency, from, to }) {
 
 // An updater can process several groups and individual updates in one run.
 // Only attribute explicit outcomes from the section that produced this delta.
-export function updaterReasons(log, group, changes) {
+export function updaterReasons(log, group, changes, rebuilt = false) {
   const expected = new Set(changes.map(transition));
   const matches = [];
   let section;
@@ -128,17 +128,22 @@ export function updaterReasons(log, group, changes) {
       );
     if (!event) continue;
     const [, job, message] = event;
-    const start = /^Starting update group for '([^']+)'\s*$/.exec(message);
+    const start =
+      /^Starting update group for '([^']+)'\s*$/.exec(message) ??
+      /^Updating the '([^']+)' group\s*$/.exec(message);
     if (start)
       section =
-        start[1] === group
+        start[1] === group && rebuilt === message.startsWith("Updating")
           ? { job, updates: new Set(), reasons: new Map() }
           : null;
     if (!section || section.job !== job) continue;
-    const created = /^Creating a pull request for '([^']+)'\s*$/.exec(message);
-    if (created) {
+    const finished =
+      /^Creating a pull request for '([^']+)'\s*$/.exec(message) ??
+      /^Updating pull request for '([^']+)'\s*$/.exec(message);
+    if (finished) {
       if (
-        created[1] === group &&
+        finished[1] === group &&
+        rebuilt === message.startsWith("Updating") &&
         expected.size &&
         expected.size === section.updates.size &&
         [...expected].every((change) => section.updates.has(change))
@@ -161,8 +166,36 @@ export function updaterReasons(log, group, changes) {
   return matches.length === 1 ? matches[0] : null;
 }
 
+function updaterEvent(item, api) {
+  const pages = api(
+    "issues/" + item.number + "/timeline?per_page=100",
+    "--paginate",
+    "--slurp",
+  );
+  const created = Date.parse(item.pr.created_at);
+  const pushes = pages
+    .flat()
+    .filter(
+      (event) =>
+        event.event === "head_ref_force_pushed" &&
+        event.actor?.login === "dependabot[bot]" &&
+        event.commit_id === item.headSha,
+    )
+    .map((event) => Date.parse(event.created_at))
+    .filter((time) => time >= created);
+  return pushes.length
+    ? { time: Math.max(...pushes), rebuilt: true }
+    : { time: created, rebuilt: false };
+}
+
 function attachReasons(report, item, changes, api, gh, repo, ecosystem) {
   if (report.members.every((m) => m.status === "updated")) return;
+  const { time, rebuilt } = updaterEvent(item, api);
+  if (!Number.isFinite(time)) return;
+  // GitHub can record a bot force push just after the updater completes.
+  const grace = rebuilt ? 60_000 : 0;
+  const containsEvent = (start, end) =>
+    Date.parse(start) <= time && Date.parse(end) + grace >= time;
   const page = api(
     "actions/runs?event=dynamic&head_sha=" + item.baseSha + "&per_page=100",
   );
@@ -174,8 +207,7 @@ function attachReasons(report, item, changes, api, gh, repo, ecosystem) {
       run.path === "dynamic/dependabot/dependabot-updates" &&
       run.head_sha === item.baseSha &&
       run.display_title?.startsWith(prefix) &&
-      run.created_at <= item.pr.created_at &&
-      run.updated_at >= item.pr.created_at &&
+      containsEvent(run.created_at, run.updated_at) &&
       Number.isSafeInteger(run.id) &&
       run.id > 0 &&
       Number.isSafeInteger(run.run_attempt) &&
@@ -189,8 +221,10 @@ function attachReasons(report, item, changes, api, gh, repo, ecosystem) {
           ? run
           : api("actions/runs/" + run.id + "/attempts/" + attempt);
       if (
-        (detail.run_started_at ?? detail.created_at) > item.pr.created_at ||
-        detail.updated_at < item.pr.created_at
+        !containsEvent(
+          detail.run_started_at ?? detail.created_at,
+          detail.updated_at,
+        )
       )
         continue;
       const log = gh(
@@ -203,7 +237,7 @@ function attachReasons(report, item, changes, api, gh, repo, ecosystem) {
         String(attempt),
         "--log",
       );
-      const found = updaterReasons(log, report.name, changes);
+      const found = updaterReasons(log, report.name, changes, rebuilt);
       if (!found) continue;
       const url =
         "https://github.com/" +
@@ -212,13 +246,14 @@ function attachReasons(report, item, changes, api, gh, repo, ecosystem) {
         run.id +
         "/attempts/" +
         attempt;
-      observations.push(found);
-      report.updaterSources.push(url);
+      observations.push({ reasons: found, url });
     }
   }
+  if (rebuilt && observations.length !== 1) return;
+  report.updaterSources = observations.map(({ url }) => url);
   for (const member of report.members.filter((m) => m.status === "unchanged")) {
     const reasons = new Set(
-      observations.map((o) => o.get(member.dependency) ?? unknown),
+      observations.map((o) => o.reasons.get(member.dependency) ?? unknown),
     );
     if (reasons.size === 1) member.reason = [...reasons][0];
   }

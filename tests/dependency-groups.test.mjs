@@ -95,6 +95,7 @@ function provider() {
     raw: {},
     log: events(),
     page: { total_count: 1, workflow_runs: [run] },
+    timeline: [],
     tree: { truncated: false, tree: [] },
     calls: [],
   };
@@ -117,6 +118,7 @@ function provider() {
     },
     api(path) {
       data.calls.push(path);
+      if (path === "issues/12/timeline?per_page=100") return [data.timeline];
       if (path.startsWith("actions/runs?")) return data.page;
       if (path === "git/trees/" + baseSha + "?recursive=1") return data.tree;
       throw Error("Unexpected fixture path " + path);
@@ -162,6 +164,69 @@ test("group reasons require the producing section, exact observed updates and tr
     updaterReasons(noise, branch, [changed]).get("eslint"),
     undefined,
   );
+});
+
+function rebuildProvider() {
+  const p = provider();
+  p.run.created_at = "2026-12-01T07:47:32Z";
+  p.run.updated_at = "2026-12-01T07:48:41Z";
+  p.timeline = [
+    {
+      event: "head_ref_force_pushed",
+      actor: { login: "dependabot[bot]" },
+      commit_id: headSha,
+      created_at: "2026-12-01T07:48:44Z",
+    },
+  ];
+  p.log = events()
+    .replace(
+      "Starting update group for 'eslint-toolchain'",
+      "Updating the 'eslint-toolchain' group",
+    )
+    .replace("Creating a pull request for", "Updating pull request for");
+  return p;
+}
+
+test("the exact rebuilt head recovers reasons from the correlated updater attempt", () => {
+  const report = groupObservation(item, rebuildProvider());
+  assert.equal(
+    report.members.find((m) => m.dependency === "eslint").reason,
+    "all-updates-ignored",
+  );
+  assert.deepEqual(report.updaterSources, [
+    "https://github.com/" + repo + "/actions/runs/33/attempts/1",
+  ]);
+});
+
+test("rebuilt evidence stays unknown for another head, actor, attempt or ambiguous match", () => {
+  for (const corrupt of [
+    (p) => {
+      p.timeline[0].commit_id = "0".repeat(40);
+    },
+    (p) => {
+      p.timeline[0].actor.login = "someone-else";
+    },
+    (p) => {
+      p.run.updated_at = "2026-12-01T07:47:40Z";
+    },
+    (p) => {
+      p.log = events();
+    },
+    (p) => {
+      p.page.workflow_runs = [p.run, { ...p.run, id: 34 }];
+      p.page.total_count = 2;
+    },
+  ]) {
+    const p = rebuildProvider();
+    corrupt(p);
+    const report = groupObservation(item, p);
+    assert.equal(report.coverage, "complete");
+    assert.equal(
+      report.members.find((m) => m.dependency === "eslint").reason,
+      "unknown",
+    );
+    assert.deepEqual(report.updaterSources, []);
+  }
 });
 
 test("unavailable or truncated history preserves the observed member versions and unknown reason", () => {
