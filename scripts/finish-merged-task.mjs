@@ -29,7 +29,7 @@ function status(cwd, args) {
   );
 }
 
-function repositoryName(remote) {
+export function repositoryName(remote) {
   const match =
     /^(?:https?:\/\/|ssh:\/\/(?:[^/@]+@)?|[^/@\s]+@)([A-Za-z0-9.-]+)(?:\/|:)([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(
       remote,

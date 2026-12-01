@@ -10,12 +10,13 @@ const skills = join(root, ".agents", "skills");
 const entrypoints = new Map([
   ["verify-website-change", "scripts/verify-change.mjs"],
   ["finish-merged-task", "scripts/finish-merged-task.mjs"],
+  ["integrate-dependency-prs", "scripts/dependency-prs.mjs"],
 ]);
 const folders = readdirSync(skills, { withFileTypes: true }).filter((entry) =>
   entry.isDirectory(),
 );
 
-test("both repository workflows are discoverable", () => {
+test("repository workflows are discoverable", () => {
   for (const name of entrypoints.keys())
     assert.ok(
       folders.some((folder) => folder.name === name),
@@ -53,3 +54,24 @@ for (const { name } of folders) {
     },
   );
 }
+
+test("skill replay cards point to existing skills and deterministic test files", () => {
+  const { schemaVersion, cases } = JSON.parse(
+    readFileSync(join(root, "tests/skills/replays.json"), "utf8"),
+  );
+  assert.equal(schemaVersion, 1);
+  assert.equal(new Set(cases.map((item) => item.id)).size, cases.length);
+  for (const card of cases) {
+    assert.ok(card.prompt && card.fixture && card.expect.length, card.id);
+    if (card.skill)
+      assert.ok(
+        folders.some((f) => f.name === card.skill),
+        card.id,
+      );
+    if (card.deterministic)
+      assert.ok(
+        statSync(join(root, card.deterministic.file)).isFile(),
+        card.id,
+      );
+  }
+});
