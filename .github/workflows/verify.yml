@@ -27,11 +27,14 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+        with:
+          install: "false"
       - id: diff
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: node scripts/ci/check-plan.mjs
+        run: node scripts/verify-change.mjs --plan --base "$BASE_SHA" --head "$HEAD_SHA"
 
   quality:
     name: Source checks
@@ -43,12 +46,9 @@ jobs:
       - uses: ./.github/actions/setup-workspace
         with:
           docs-only: ${{ needs.plan.outputs.scope == 'docs' }}
-      - if: needs.plan.outputs.scope == 'docs'
-        run: pnpm verify:docs
-      - if: needs.plan.outputs.scope != 'docs'
-        run: pnpm run doctor --profile=fixture
-      - if: needs.plan.outputs.scope != 'docs'
-        run: pnpm verify:fast
+      - env:
+          SCOPE: ${{ needs.plan.outputs.scope }}
+        run: node scripts/verify-change.mjs --job quality --scope "$SCOPE"
 
   web:
     name: Storefront build and HTTP smoke
@@ -59,8 +59,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-workspace
-      - run: pnpm build:web
-      - run: pnpm smoke:web
+      - env:
+          SCOPE: ${{ needs.plan.outputs.scope }}
+        run: node scripts/verify-change.mjs --job web --scope "$SCOPE"
 
   backend:
     name: Backend build and event smoke
@@ -71,8 +72,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-workspace
-      - run: pnpm build:backend
-      - run: pnpm smoke:event
+      - env:
+          SCOPE: ${{ needs.plan.outputs.scope }}
+        run: node scripts/verify-change.mjs --job backend --scope "$SCOPE"
 
   verify:
     name: PR verification
@@ -88,4 +90,5 @@ jobs:
           QUALITY_RESULT: ${{ needs.quality.result }}
           WEB_RESULT: ${{ needs.web.result }}
           BACKEND_RESULT: ${{ needs.backend.result }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: node scripts/ci/verification.mjs

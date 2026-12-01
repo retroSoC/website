@@ -21,7 +21,7 @@ export function pathsFromDiff(output) {
   return paths;
 }
 
-function pathScope(path) {
+export function pathScope(path) {
   if (
     /^(?:README\.md|AGENTS\.md|docs\/.+\.md|\.github\/(?:PULL_REQUEST_TEMPLATE(?:\.md|\/.+\.md)|ISSUE_TEMPLATE\/.+\.(?:md|ya?ml)))$/.test(
       path,
@@ -65,6 +65,55 @@ export function classify(paths) {
   return "docs";
 }
 
+export function changedPaths(cwd, baseRef, headRef) {
+  function git(...args) {
+    return execFileSync("git", args, {
+      cwd,
+      encoding: "utf8",
+      maxBuffer: 32 * 1024 * 1024,
+    });
+  }
+  const resolveCommit = (ref) =>
+    git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}").trim();
+  const head = resolveCommit(headRef ?? "HEAD");
+  const base = resolveCommit(baseRef);
+  const mergeBase = git("merge-base", base, head).trim();
+  const diff = (...args) =>
+    pathsFromDiff(
+      git("diff", "--name-status", "-z", "--find-renames", ...args, "--"),
+    );
+  const paths = new Set(diff(mergeBase, head));
+  if (headRef === undefined) {
+    // A staged change can be reversed in the working tree. Inspect each layer.
+    for (const path of [
+      ...diff("--cached", head),
+      ...diff(),
+      ...git("ls-files", "--others", "--exclude-standard", "-z")
+        .split("\0")
+        .filter(Boolean),
+    ])
+      paths.add(path);
+  }
+  return { mergeBase, head, paths: [...paths].sort() };
+}
+
+export function commandsFor(scope) {
+  if (!["docs", "web", "backend", "full"].includes(scope))
+    throw new Error("Unknown verification scope: " + scope);
+  const quality =
+    scope === "docs"
+      ? ["verify:docs"]
+      : ["run doctor --profile=fixture", "verify:fast"];
+  if (scope === "full") quality.push("test:workflow");
+  return {
+    quality,
+    web: ["web", "full"].includes(scope) ? ["build:web", "smoke:web"] : [],
+    backend: ["backend", "full"].includes(scope)
+      ? ["build:backend", "smoke:event"]
+      : [],
+  };
+}
+
 if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
@@ -72,21 +121,7 @@ if (
   const { BASE_SHA, HEAD_SHA, GITHUB_OUTPUT } = process.env;
   if (![BASE_SHA, HEAD_SHA].every((sha) => /^[0-9a-f]{40}$/.test(sha ?? "")))
     throw new Error("Expected base and head commit SHAs");
-  const diff = execFileSync(
-    "git",
-    [
-      "diff",
-      "--merge-base",
-      "--name-status",
-      "-z",
-      "--find-renames",
-      BASE_SHA,
-      HEAD_SHA,
-      "--",
-    ],
-    { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 },
-  );
-  const paths = pathsFromDiff(diff);
+  const { paths } = changedPaths(process.cwd(), BASE_SHA, HEAD_SHA);
   const scope = classify(paths);
   console.log(`Selected ${scope} checks for ${paths.length} changed paths.`);
   appendFileSync(GITHUB_OUTPUT, `scope=${scope}\n`);

@@ -4,9 +4,10 @@ The official retroSoC website and hardware documentation use Next.js, Fumadocs a
 
 ## Start developing
 
-Install the Node version in `.node-version` and the pnpm version in the root `packageManager` field. Run these commands from the repository root on Windows or Linux.
+Use the Node version in `.node-version` and the pnpm version in the root `packageManager` field. Start at the repository root on Windows or Linux. The first command works before dependency installation and prints the actual executable paths. If a version differs, activate the pinned Node or pnpm in the current terminal and repeat it.
 
 ```sh
+node scripts/verify-change.mjs --toolchain
 pnpm install --frozen-lockfile
 pnpm run doctor
 pnpm dev:web
@@ -20,14 +21,18 @@ Run `pnpm run doctor --profile=fixture`, then `pnpm run dev --profile=fixture --
 
 ## Verify a change
 
+Run `node scripts/verify-change.mjs --plan` to see the selected scope, reasons and commands. Run `node scripts/verify-change.mjs` to execute them. Both use the merge base with `origin/main` and include committed, staged, unstaged and untracked changes. Use `--base <ref>` for another base. To inspect a committed PR diff, use `--plan --base <base-sha> --head <head-sha>`. An empty diff selects the full suite. After a dependency mismatch, inspect the reported versions and run the frozen install with the matching tools.
+
 | Command            | Result                                                                                                                          |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
 | `pnpm run doctor`  | Checks Node, pnpm, the workspace packages and the root lockfile.                                                                |
-| `pnpm verify:fast` | Checks formatting, ESLint, TypeScript and local Markdown links and anchors.                                                     |
+| `pnpm verify:docs` | Checks engineering prose formatting, local links and anchors.                                                                   |
+| `pnpm verify:fast` | Builds contracts and checks formatting, lint, types, unit tests, v1 compatibility, repository skills and local links.           |
 | `pnpm build`       | Creates the Next.js production build and the Medusa application under `apps/backend/.medusa/server`.                            |
 | `pnpm smoke:web`   | Starts the built storefront on an available loopback port, checks the redirect, homepage, docs and missing page, then stops it. |
+| `pnpm smoke:event` | Exercises the compiled Medusa event producer and its storefront consumer after the backend build.                               |
 
-GitHub Actions selects checks from the full PR diff. An up-to-date PR targeting `main` must pass the GitHub Actions `PR verification` check. See the [dependency matrix](docs/engineering/dependency-matrix.md) for pinned versions, license information and validation scope. Run `pnpm smoke:event` after the backend build to check the compiled event producer against the storefront consumer. Commerce runtime, identity, transactions and deployment are later milestones.
+Full verification also runs `pnpm test:workflow` to exercise Git cleanup in disposable repositories. GitHub Actions uses the same selector and commands, with separate web and backend runners. The required `PR verification` summary records the PR head, checked-out SHA, job results and selection reasons. An up-to-date PR targeting `main` must pass this check. See the [dependency matrix](docs/engineering/dependency-matrix.md) for pins and validation evidence, and the [verification skill](.agents/skills/verify-website-change/SKILL.md) for handoff. Commerce runtime, identity, transactions and deployment are later milestones.
 
 ## Project documents
 

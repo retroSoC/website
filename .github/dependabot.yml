@@ -1,0 +1,35 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    versioning-strategy: increase
+    ignore:
+      # Historical v1 consumer used for compatibility tests.
+      - dependency-name: zod-v1-baseline
+    groups:
+      next-react:
+        patterns:
+          - next
+          - "@next/*"
+          - react
+          - react-dom
+          - "@types/react*"
+          - eslint-config-next
+          - eslint
+          - "@eslint/js"
+          - tailwind-merge
+      medusa:
+        patterns:
+          - "@medusajs/*"
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/setup-workspace
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns:
+          - "*"

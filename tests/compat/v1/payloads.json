@@ -1,0 +1,76 @@
+{
+  "us": {
+    "catalog": {
+      "lang": "en",
+      "market": "us",
+      "version": 1,
+      "items": [
+        {
+          "productId": "accepted-v1:board",
+          "sku": "FIX-BOARD-01",
+          "title": "Sample development board",
+          "price": {
+            "amount": "49.00",
+            "currency": "USD"
+          },
+          "available": true
+        },
+        {
+          "productId": "accepted-v1:cable",
+          "sku": "FIX-CABLE-01",
+          "title": "Sample cable kit",
+          "price": {
+            "amount": "8.50",
+            "currency": "USD"
+          },
+          "available": false
+        }
+      ]
+    },
+    "event": {
+      "type": "catalog.product.changed",
+      "version": 1,
+      "eventId": "accepted-v1:catalog-update:us:accepted-v1%3Aboard",
+      "productId": "accepted-v1:board",
+      "market": "us",
+      "occurredAt": "2026-11-30T00:00:00Z"
+    }
+  },
+  "sg": {
+    "catalog": {
+      "lang": "en",
+      "market": "sg",
+      "version": 1,
+      "items": [
+        {
+          "productId": "accepted-v1:board",
+          "sku": "FIX-BOARD-01",
+          "title": "Sample development board",
+          "price": {
+            "amount": "69.00",
+            "currency": "SGD"
+          },
+          "available": true
+        },
+        {
+          "productId": "accepted-v1:cable",
+          "sku": "FIX-CABLE-01",
+          "title": "Sample cable kit",
+          "price": {
+            "amount": "12.00",
+            "currency": "SGD"
+          },
+          "available": false
+        }
+      ]
+    },
+    "event": {
+      "type": "catalog.product.changed",
+      "version": 1,
+      "eventId": "accepted-v1:catalog-update:sg:accepted-v1%3Aboard",
+      "productId": "accepted-v1:board",
+      "market": "sg",
+      "occurredAt": "2026-11-30T00:00:00Z"
+    }
+  }
+}
