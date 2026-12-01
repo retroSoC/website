@@ -105,7 +105,9 @@ test("a mismatched pnpm exits before running any selected package command", (t) 
 });
 
 test("a failing aggregate still writes the tested revision and every job outcome", (t) => {
-  const file = join(temporary(t), "summary.md");
+  const dir = temporary(t);
+  const file = join(dir, "summary.md");
+  const artifact = join(dir, "verification.json");
   const head = "a".repeat(40);
   const tested = execFileSync("git", ["rev-parse", "HEAD"], {
     cwd: root,
@@ -123,9 +125,19 @@ test("a failing aggregate still writes the tested revision and every job outcome
       WEB_RESULT: "skipped",
       BACKEND_RESULT: "skipped",
       GITHUB_STEP_SUMMARY: file,
+      VERIFICATION_FILE: artifact,
+      BASE_SHA: "b".repeat(40),
+      PR_NUMBER: "6",
+      GITHUB_RUN_ID: "12",
+      GITHUB_RUN_ATTEMPT: "1",
+      GITHUB_REPOSITORY: "retroSoC/website",
     },
   });
   assert.equal(result.status, 1);
+  const recorded = JSON.parse(readFileSync(artifact, "utf8"));
+  assert.equal(recorded.result, "failure");
+  assert.equal(recorded.testedSha, tested);
+  assert.equal(recorded.jobs.length, 4);
   const summary = readFileSync(file, "utf8");
   for (const value of [
     head,

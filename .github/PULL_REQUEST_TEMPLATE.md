@@ -12,4 +12,8 @@ Link the Actions run summary. Record local commands, profile, scope and tested r
 
 ## Remaining work and recovery impact
 
-Name skipped cases, the next owner and the recovery action. For the ten-PR workflow review, record the ready-for-maintainer time (UTC), handoff clarification count and any deliberate gate drills. Link the maintainer's first decision if it happened outside the PR.
+Name skipped cases, the next owner and the recovery action. For the ten-PR review, fill the UTC handoff time and observed clarification count. List deliberate drill attempts as run-id/attempt. Link a maintainer decision made outside the PR and record its UTC time.
+
+- Ready for maintainer (UTC): unknown
+- Handoff clarifications: unknown
+- Gate drill attempts: unknown
