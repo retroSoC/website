@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { classify, pathsFromDiff } from "../scripts/ci/check-plan.mjs";
+import {
+  classify,
+  commandsFor,
+  pathsFromDiff,
+} from "../scripts/ci/check-plan.mjs";
 import { verifyResults } from "../scripts/ci/verification.mjs";
 
 test("merge-base changes choose the necessary checks", () => {
@@ -35,6 +39,8 @@ test("merge-base changes choose the necessary checks", () => {
     [["apps/storefront/src/app/api/checkout/route.ts"], "full"],
     [["apps/backend/package.json"], "full"],
     [["scripts/ci/check-plan.mjs"], "full"],
+    [[".agents/skills/verify-website-change/SKILL.md"], "full"],
+    [[".agents/skills/example/scripts/check.mjs"], "full"],
     [[".github/workflows/verify.yml"], "full"],
     [["apps/backend/src/a.ts", "apps/storefront/src/b.ts"], "full"],
     [["unexpected/location"], "full"],
@@ -60,6 +66,11 @@ test("both rename paths and deleted paths survive NUL-delimited Git output", () 
 });
 
 test("the aggregate enforces each selected job and explains legitimate skips", () => {
+  for (const scope of ["docs", "web", "backend", "full"])
+    assert.equal(
+      commandsFor(scope).quality.includes("test:workflow"),
+      scope === "full",
+    );
   const all = {
     plan: "success",
     quality: "success",

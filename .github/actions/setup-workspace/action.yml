@@ -1,6 +1,9 @@
 name: Set up the website workspace
 description: Install the pinned toolchain and the dependencies for the selected checks.
 inputs:
+  install:
+    description: Install workspace dependencies after checking the toolchain.
+    default: "true"
   docs-only:
     description: Install only the root documentation tooling.
     default: "false"
@@ -12,9 +15,11 @@ runs:
         node-version-file: .node-version
         package-manager-cache: false
     - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-    - if: inputs.docs-only == 'true'
+    - shell: bash
+      run: node scripts/verify-change.mjs --toolchain
+    - if: inputs.install == 'true' && inputs.docs-only == 'true'
       shell: bash
       run: pnpm --filter retrosoc-website install --frozen-lockfile
-    - if: inputs.docs-only != 'true'
+    - if: inputs.install == 'true' && inputs.docs-only != 'true'
       shell: bash
       run: pnpm install --frozen-lockfile

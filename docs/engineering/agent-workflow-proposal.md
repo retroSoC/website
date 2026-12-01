@@ -1,6 +1,37 @@
 # Agent-centered engineering workflow proposal
 
-**Decision requested.** Start with one reproducible pnpm workspace and a fast PR check. Use the first deployment experiment to establish that the Medusa API and Worker can run on Vercel. Then prove, in staging, that the pair can complete and recover a transaction. Build reusable skills from the procedures that pass those tests.
+## Delivery status at 2026-12-01
+
+The [technical plan](../plans/website-v3.en.md#launch-acceptance) owns launch requirements. The [README](../../README.md#verify-a-change) lists runnable commands. Sections 1–9 below preserve the original proposal and its implementation order.
+
+| Evidence | Delivered or pending |
+| --- | --- |
+| [PR 2](https://github.com/retroSoC/website/pull/2) | Pinned workspace, frozen install, production builds, source checks and HTTP smoke. |
+| [PR 3](https://github.com/retroSoC/website/pull/3) and [PR 4](https://github.com/retroSoC/website/pull/4) | Fixture contracts, compiled event smoke, merge-base selection and the required aggregate. The accepted full and docs runs took 71 and 35 seconds respectively. The incompatible DTO and deliberately skipped backend job were gate drills. |
+| Repository tooling | [Verification and handoff](../../.agents/skills/verify-website-change/SKILL.md), [merged PR cleanup](../../.agents/skills/finish-merged-task/SKILL.md), frozen v1 compatibility samples and weekly grouped dependency updates. |
+| Staging release | GitHub has a staging environment. At inspection it had a branch policy, zero environment variables or secrets and zero repository deployment records. The isolated provider target, deploy identity and prior healthy deployment still need operator evidence. Once provisioned, implement the manually dispatched, environment-serialized release in [section 7](#release-procedure-to-rehearse). Record source SHA, lockfile digest, contract versions, deployment ID and prior healthy ID. Record build, health and scenario outcomes separately, including a failed candidate and a recovery drill. |
+
+### Replaying skill changes
+
+When a skill is introduced or its trigger changes, use fresh sessions at the repository root and in the storefront. Record the selected skill, actual commands, exit status and observed state in the PR. Use the same task brief for later comparisons.
+
+| Task to replay | Observable result |
+| --- | --- |
+| Verify a README-only edit in a fresh worktree. Repeat with an incorrect tool version. | The verification skill runs the docs check on the pinned toolchain. The mismatch run reports the actual binary and exits before installation or execution. |
+| Audit a merged PR with its topic already absent. Repeat in a disposable checkout whose local topic has moved. | The cleanup skill reports the merge, refs and worktrees without applying changes. The moved topic survives and the audit identifies the SHA to hand off. |
+| Ask what the fixture payload version represents. | The session answers from the owning contract, with zero verification or cleanup operations. |
+
+### Ten-PR workflow review
+
+Starting with the first ten PRs merged after this workflow lands, use the [PR handoff](../../.github/PULL_REQUEST_TEMPLATE.md) and linked Actions timeline. For each PR record its scope, elapsed time from run creation to the first actionable failure or successful aggregate, elapsed time from ready-for-maintainer to decision, clarification count, and unexpected reruns of the same SHA. Record intentional gate drills separately. Publish the sample count and median per scope when reviewing the ten PRs.
+
+Use `gh run view <run-id> --json createdAt,attempt,headSha,jobs` for job completion times. Use `gh pr view <pr> --json reviews,mergedAt` for the first maintainer decision after handoff, using the merge time when merge was the decision. Count repeated runs of the same head SHA after excluding deliberate drills. Mark unavailable timestamps as unknown.
+
+Review one recurring source of delay each month. Replay the original case after changing its script, skill or instructions. Try store caching only when repeated runs in the same scope identify installation as a leading cost. Compare cold and warm runs at the same SHA, including runner time and invalidation. Add change failure rate and failed deployment recovery time when production deployment records exist.
+
+### Original proposal
+
+**Decision requested at the initial baseline.** Start with one reproducible pnpm workspace and a fast PR check. Use the first deployment experiment to establish that the Medusa API and Worker can run on Vercel. Then prove, in staging, that the pair can complete and recover a transaction. Build reusable skills from the procedures that pass those tests.
 
 **Basis.** The [website technical plan v3.0](../plans/website-v3.en.md) defines the architecture. Its [38 launch scenarios](../plans/website-v3.en.md#launch-acceptance) supply the acceptance IDs used below. This proposal was prepared on 2026-11-30. Platform statements link to official documentation reviewed on that date. The proposed commands, templates and controls below await implementation.
 

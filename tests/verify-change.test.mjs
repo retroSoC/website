@@ -1,0 +1,138 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  appendFileSync,
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
+import process from "node:process";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { changedPaths, classify } from "../scripts/ci/check-plan.mjs";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+
+function temporary(t) {
+  const dir = mkdtempSync(join(tmpdir(), "website-verify-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 3 }));
+  return dir;
+}
+
+test("local planning accounts for all four Git layers and CI uses only the committed diff", (t) => {
+  const cwd = temporary(t);
+  const git = (...args) =>
+    execFileSync(
+      "git",
+      [
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.invalid",
+        "-c",
+        "commit.gpgSign=false",
+        ...args,
+      ],
+      { cwd, encoding: "utf8" },
+    ).trim();
+  git("init", "--quiet", "-b", "main");
+  git("config", "core.autocrlf", "false");
+  for (const dir of ["docs", "content/docs/en", "packages/contracts"])
+    mkdirSync(join(cwd, dir), { recursive: true });
+  writeFileSync(join(cwd, "README.md"), "Base\n");
+  writeFileSync(join(cwd, "docs/existing.md"), "Initial\n");
+  writeFileSync(join(cwd, "docs/indexed.md"), "Initial\n");
+  writeFileSync(join(cwd, "content/docs/en/article.mdx"), "Article\n");
+  git("add", ".");
+  git("commit", "-qm", "Base");
+  const base = git("rev-parse", "HEAD");
+  appendFileSync(join(cwd, "README.md"), "Committed\n");
+  git("commit", "-qam", "Docs");
+  const head = git("rev-parse", "HEAD");
+  git("mv", "content/docs/en/article.mdx", "docs/renamed.md");
+  appendFileSync(join(cwd, "docs/existing.md"), "Unstaged only\n");
+  appendFileSync(join(cwd, "docs/indexed.md"), "Staged\n");
+  git("add", "docs/indexed.md");
+  writeFileSync(join(cwd, "docs/indexed.md"), "Initial\n");
+  writeFileSync(join(cwd, "packages/contracts/new.ts"), "export {};\n");
+  const committed = changedPaths(cwd, base, head);
+  assert.deepEqual(committed.paths, ["README.md"]);
+  assert.equal(classify(committed.paths), "docs");
+  assert.deepEqual(changedPaths(cwd, base).paths, [
+    "README.md",
+    "content/docs/en/article.mdx",
+    "docs/existing.md",
+    "docs/indexed.md",
+    "docs/renamed.md",
+    "packages/contracts/new.ts",
+  ]);
+  assert.equal(classify(changedPaths(cwd, base).paths), "full");
+});
+
+test("a mismatched pnpm exits before running any selected package command", (t) => {
+  const dir = temporary(t);
+  const win = process.platform === "win32";
+  const shim = join(dir, win ? "pnpm.cmd" : "pnpm");
+  const calls = join(dir, "calls");
+  writeFileSync(
+    shim,
+    win
+      ? '@echo off\r\n>>"%TEST_PNPM_CALLS%" echo %*\r\necho 0.0.1\r\n'
+      : '#!/bin/sh\nprintf "%s\\n" "$*" >> "$TEST_PNPM_CALLS"\necho 0.0.1\n',
+  );
+  chmodSync(shim, 0o755);
+  const run = spawnSync(
+    process.execPath,
+    ["scripts/verify-change.mjs", "--job", "quality", "--scope", "docs"],
+    {
+      cwd: root,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        PATH: dir + delimiter + process.env.PATH,
+        TEST_PNPM_CALLS: calls,
+      },
+    },
+  );
+  assert.equal(run.status, 1, run.stderr);
+  assert.match(run.stderr, /Activate .*pnpm/);
+  assert.equal(readFileSync(calls, "utf8").trim(), "--version");
+});
+
+test("a failing aggregate still writes the tested revision and every job outcome", (t) => {
+  const file = join(temporary(t), "summary.md");
+  const head = "a".repeat(40);
+  const tested = execFileSync("git", ["rev-parse", "HEAD"], {
+    cwd: root,
+    encoding: "utf8",
+  }).trim();
+  const result = spawnSync(process.execPath, ["scripts/ci/verification.mjs"], {
+    cwd: root,
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      HEAD_SHA: head,
+      SCOPE: "web",
+      PLAN_RESULT: "success",
+      QUALITY_RESULT: "success",
+      WEB_RESULT: "skipped",
+      BACKEND_RESULT: "skipped",
+      GITHUB_STEP_SUMMARY: file,
+    },
+  });
+  assert.equal(result.status, 1);
+  const summary = readFileSync(file, "utf8");
+  for (const value of [
+    head,
+    tested,
+    "web: expected success",
+    "Outside web scope",
+    "pnpm smoke:web",
+  ])
+    assert.ok(summary.includes(value), value);
+});
