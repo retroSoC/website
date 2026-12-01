@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "repository": "retroSoC/website",
+  "pullRequest": 10,
+  "baseSha": "15016b3173ff77cfcf4d3bad418f82250f6040ef",
+  "headSha": "2b6f2114c6d0de4bb494e7dfb8415eb7524171d0",
+  "testedSha": "37c748e6c7cb0c851b0da115b7601c2016ebdb68",
+  "scope": "full",
+  "runId": 46571503118,
+  "attempt": 1,
+  "runUrl": "https://github.com/retroSoC/website/actions/runs/46571503118/attempts/1",
+  "pullRequestUrl": "https://github.com/retroSoC/website/pull/10",
+  "result": "success",
+  "error": null,
+  "jobs": [
+    {
+      "job": "plan",
+      "selected": true,
+      "result": "success",
+      "reason": "Always required",
+      "installSeconds": null
+    },
+    {
+      "job": "quality",
+      "selected": true,
+      "result": "success",
+      "reason": "pnpm run doctor --profile=fixture, pnpm verify:fast, pnpm test:workflow",
+      "installSeconds": 11
+    },
+    {
+      "job": "web",
+      "selected": true,
+      "result": "success",
+      "reason": "pnpm build:web, pnpm smoke:web",
+      "installSeconds": 7
+    },
+    {
+      "job": "backend",
+      "selected": true,
+      "result": "success",
+      "reason": "pnpm build:backend, pnpm smoke:event",
+      "installSeconds": 12
+    }
+  ]
+}

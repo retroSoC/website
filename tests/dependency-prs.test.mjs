@@ -266,6 +266,8 @@ function provider() {
   function request(path) {
     if (path === "pulls/6") return pr();
     if (path === "git/ref/heads/main") return { object: { sha: main } };
+    if (path === "git/commits/" + s(6))
+      return { parents: [{ sha: parent.get(head) }, { sha: head }] };
     if (path === "git/commits/" + merge)
       return { parents: [{ sha: parent.get(head) }] };
     if (path.startsWith("compare/")) {
@@ -290,6 +292,23 @@ function provider() {
       return { workflow_runs: mode === "no-run" ? [] : [run()] };
     if (path.startsWith("check-suites/42/check-runs?"))
       return { check_runs: checks() };
+    if (path === "actions/runs/76/attempts/2/jobs?per_page=100")
+      return [
+        {
+          jobs: [
+            "Select checks",
+            "Source checks",
+            "Storefront build and HTTP smoke",
+            "Backend build and event smoke",
+            "PR verification",
+          ].map((name, i) => ({
+            id: i === 4 ? jobId : 10 + i,
+            name,
+            status: "completed",
+            conclusion: "success",
+          })),
+        },
+      ];
     if (path.startsWith("actions/runs/76/artifacts?"))
       return {
         artifacts:
@@ -302,6 +321,14 @@ function provider() {
   }
   function invoke(...args) {
     const last = args.at(-1);
+    if (args[0] === "pr" && args[1] === "checks")
+      return JSON.stringify([
+        {
+          name: "PR verification",
+          bucket: "pass",
+          link: checks()[0].details_url,
+        },
+      ]);
     if (args[0] === "api" && last.includes("/contents/")) {
       const [, path, sha] = last.match(/\/contents\/([^?]+)\?ref=(.+)$/);
       return blobs[sha][path.split("/").map(decodeURIComponent).join("/")];
@@ -440,7 +467,7 @@ test("v1 and historical aggregate records are supplemental and tied to the exact
     const f = provider();
     f.setMode(mode);
     const state = f.client.readiness(f.client.inspect(6));
-    assert.equal(state.state, "ready");
+    assert.equal(state.state, mode === "unavailable" ? "stop" : "ready");
     assert.equal(
       state.proof.testedSha,
       mode === "unavailable" ? undefined : s(6),
