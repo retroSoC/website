@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import childProcess from "node:child_process";
+import { writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
+import { join } from "node:path";
 import { githubCli } from "../scripts/ci/github.mjs";
+import { orderedGithub } from "../scripts/ci/ordered-github.mjs";
 import real from "./fixtures/verification/pr-10.json" with { type: "json" };
 import { commandsFor } from "../scripts/ci/check-plan.mjs";
 import {
@@ -42,6 +45,7 @@ function fixture(scope = "docs") {
   const gateUrl = runUrl.replace("/attempts/" + attempt, "") + "/job/" + jobId;
   const pr = {
     number,
+    user: { login: "maintainer", type: "User" },
     head: { ref: branch, sha: headSha, repo: { full_name: repository } },
     base: { ref: "main", sha: main, repo: { full_name: repository } },
     state: "open",
@@ -85,10 +89,16 @@ function fixture(scope = "docs") {
   ];
   const facts = {
     log: null,
+    logUnavailable: false,
+    artifact: null,
     parents: [{ sha: main }, { sha: headSha }],
     ancestor: main,
   };
   function request(path) {
+    if (path === "pulls/" + number) return pr;
+    if (path === "git/ref/heads/main") return { object: { sha: main } };
+    if (path === "git/commits/" + pr.merge_commit_sha)
+      return { parents: [{ sha: main }] };
     if (path === "rules/branches/main")
       return [
         { type: "pull_request" },
@@ -128,17 +138,49 @@ function fixture(scope = "docs") {
         behind: facts.ancestor === main ? 0 : 1,
       };
     if (path.startsWith("actions/runs/" + runId + "/artifacts?"))
-      return { artifacts: [] };
+      return {
+        artifacts: facts.artifact
+          ? [
+              {
+                id: 12,
+                name: `verification-${runId}-${attempt}`,
+                expired: false,
+                size_in_bytes: 512,
+              },
+            ]
+          : [],
+      };
     throw Error("Unexpected request " + path);
   }
   function invoke(...args) {
-    if (args[0] === "run" && args[1] === "view" && args.includes("--job"))
+    if (args[0] === "run" && args[1] === "view" && args.includes("--job")) {
+      if (facts.logUnavailable) throw new Error("Log unavailable");
       return facts.log ?? marker(record);
+    }
+    if (args[0] === "run" && args[1] === "download" && facts.artifact) {
+      assert.equal(args[2], String(runId));
+      assert.equal(
+        args[args.indexOf("--name") + 1],
+        `verification-${runId}-${attempt}`,
+      );
+      writeFileSync(
+        join(args.at(-1), "verification.json"),
+        JSON.stringify(facts.artifact),
+      );
+      return "";
+    }
     if (args[0] === "pr" && args[1] === "checks" && args.includes("--required"))
       return JSON.stringify(required);
     throw Error("Unexpected command " + args.join(" "));
   }
   return {
+    mergedGate() {
+      pr.merged = true;
+      pr.state = "closed";
+      pr.merge_commit_sha = "d".repeat(40);
+      const client = orderedGithub({ request, invoke });
+      return client.gate(client.inspect(number));
+    },
     verify: (options) =>
       createPrVerification({ request, invoke })(
         { pr, number, headSha, main, behind: 0 },
@@ -225,6 +267,43 @@ test("another required result can hold or block the release with an actionable l
   f.jobs[1].conclusion = "failure";
   assert.equal(f.verify().state, "stop");
   assert.equal(f.verify().url, f.jobs[1].html_url);
+});
+
+test("historical verification recovers a tested revision only from matching evidence", () => {
+  const f = fixture();
+  const log = f.mergedGate();
+  assert.equal(log.verification, "success");
+  assert.equal(log.proof.testedSha, testedSha);
+
+  f.facts.logUnavailable = true;
+  f.facts.artifact = f.record;
+  const archive = f.mergedGate();
+  assert.equal(archive.state, "merged");
+  assert.equal(archive.verification, "success");
+  assert.equal(archive.gateConclusion, "success");
+  assert.equal(archive.proof.source, "verification artifact");
+  assert.equal(archive.proof.testedSha, testedSha);
+  assert.equal(archive.proof.scope, "docs");
+
+  f.facts.artifact = null;
+  const missing = f.mergedGate();
+  assert.equal(missing.state, "merged");
+  assert.equal(missing.verification, "unavailable");
+  assert.equal(missing.gateConclusion, "success");
+  assert.equal(missing.proof.testedSha, undefined);
+
+  for (const mismatch of [
+    { headSha: main },
+    { attempt: attempt + 1 },
+    { baseSha: headSha },
+    { testedSha: "c".repeat(40) },
+  ]) {
+    f.facts.artifact = { ...f.record, ...mismatch };
+    const invalid = f.mergedGate();
+    assert.equal(invalid.state, "merged");
+    assert.equal(invalid.verification, "unconfirmed");
+    assert.equal(invalid.gateConclusion, "success");
+  }
 });
 
 test("a historical docs summary is bound to its head and verified against the actual attempt's job rows", () => {

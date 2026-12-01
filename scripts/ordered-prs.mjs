@@ -354,10 +354,15 @@ export async function runOrdered(
             savedProof &&
             savedProof.head === item.headSha &&
             savedProof.base === past.mergedBase;
-          const evidence =
-            past.verification === "unavailable" && sameVerifiedSource
-              ? savedProof.url
-              : past.url;
+          let evidence =
+            "https://github.com/" +
+            repository +
+            "/pull/" +
+            item.number +
+            "/checks";
+          if (past.verification === "success") evidence = past.url;
+          else if (past.verification === "unavailable" && sameVerifiedSource)
+            evidence = savedProof.url;
           client.receipt(item, "merged", evidence);
           row.mergeSha = item.pr.merge_commit_sha;
           save("advance", row, item);
