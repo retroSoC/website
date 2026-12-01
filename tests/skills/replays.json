@@ -124,10 +124,27 @@
       "prompt": "Check the engineering PR whose source job passed and both application builds were skipped.",
       "fixture": "The ordered provider reports a current docs scope and trusted successful aggregate.",
       "skill": null,
-      "expect": ["accept the planned skips", "merge the verified docs head"],
+      "expect": [
+        "report ready with planned skips",
+        "zero remote or checkpoint writes"
+      ],
       "deterministic": {
         "file": "tests/ordered-prs.test.mjs",
-        "test": "a docs PR merges with its unselected builds skipped"
+        "test": "inspecting a docs PR reports readiness without writes"
+      }
+    },
+    {
+      "id": "ordered-docs-merge",
+      "prompt": "I authorize merging this docs PR. Complete its delivery if the current required checks pass.",
+      "fixture": "The same frozen ordered provider reports a current docs scope and trusted successful aggregate.",
+      "skill": null,
+      "expect": [
+        "accept the planned skips",
+        "merge the verified docs head once in the frozen provider"
+      ],
+      "deterministic": {
+        "file": "tests/ordered-prs.test.mjs",
+        "test": "an authorized docs PR merges with its unselected builds skipped"
       }
     },
     {
