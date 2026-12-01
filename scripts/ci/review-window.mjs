@@ -11,6 +11,7 @@ import {
   handoff,
   pullForRun,
   reviewTotals,
+  reviewWindowSize,
   updaterIssues,
   windowPulls,
 } from "./review-data.mjs";
@@ -170,19 +171,36 @@ function readPrRun(repo, pr, run, cutoff, warnings) {
   );
 }
 
-function mergedAfter(repo, anchor, cutoff) {
+export function readMergedWindow(repo, after, cutoff, read = api) {
+  const pageSize = 100;
   const candidates = [];
   for (let page = 1; ; page++) {
-    const rows = api(
+    const rows = read(
       "repos/" +
         repo +
-        "/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=100&page=" +
+        "/pulls?state=closed&base=main&sort=updated&direction=desc&per_page=" +
+        pageSize +
+        "&page=" +
         page,
     );
     candidates.push(...rows.filter((pr) => pr.merged_at));
-    if (rows.length < 100 || rows.at(-1).updated_at < anchor) break;
+    const sample = windowPulls(
+      candidates,
+      after?.merged_at,
+      cutoff,
+      after ? reviewWindowSize : reviewWindowSize + 1,
+    );
+    // The preceding merge gives rolling and fixed windows the same updater bounds.
+    const anchor =
+      after ?? (sample.length > reviewWindowSize ? sample.shift() : null);
+    // A PR can be edited after merge. Its updated time is an upper bound on
+    // its merge time. Read through ties at the boundary.
+    if (
+      rows.length < pageSize ||
+      (anchor && rows.at(-1).updated_at < anchor.merged_at)
+    )
+      return { anchor, sample };
   }
-  return windowPulls(candidates, anchor, cutoff);
 }
 
 function createdRange(start, end) {
@@ -203,14 +221,15 @@ export function readReview(repo, afterNumber = 5, throughNumber) {
       throw new Error("Window endpoints must have merged into main");
     return pr;
   };
-  const anchor = pull(afterNumber);
+  const after = afterNumber === null ? null : pull(afterNumber);
   const through = throughNumber ? pull(throughNumber) : null;
   let cutoff =
     through?.merged_at ?? new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
-  if (cutoff <= anchor.merged_at)
+  if (after && cutoff <= after.merged_at)
     throw new Error("The cutoff must follow the anchor merge");
-  const sample = mergedAfter(repo, anchor.merged_at, cutoff);
-  if (sample.length === 10) cutoff = sample.at(-1).merged_at;
+  const { anchor, sample } = readMergedWindow(repo, after, cutoff);
+  if (sample.length === reviewWindowSize) cutoff = sample.at(-1).merged_at;
+  const earliest = sample.map((pr) => pr.created_at).sort()[0];
   const warnings = [];
   const data = new Map();
   for (const pr of sample) {
@@ -239,7 +258,6 @@ export function readReview(repo, afterNumber = 5, throughNumber) {
     });
   }
   if (sample.length) {
-    const earliest = sample.map((pr) => pr.created_at).sort()[0];
     const source =
       "repos/" +
       repo +
@@ -292,12 +310,17 @@ export function readReview(repo, afterNumber = 5, throughNumber) {
     },
   );
   const updaterRuns = [];
-  const updaterPath =
-    "repos/" +
-    repo +
-    "/actions/runs?event=dynamic&created=" +
-    createdRange(anchor.merged_at, cutoff);
-  for (const run of pages(updaterPath, "workflow_runs").filter(
+  const updaterStart = anchor?.merged_at ?? earliest;
+  const updaterCandidates = updaterStart
+    ? pages(
+        "repos/" +
+          repo +
+          "/actions/runs?event=dynamic&created=" +
+          createdRange(updaterStart, cutoff),
+        "workflow_runs",
+      )
+    : [];
+  for (const run of updaterCandidates.filter(
     (entry) => entry.path === "dynamic/dependabot/dependabot-updates",
   )) {
     const endpoint = "repos/" + repo + "/actions/runs/" + run.id;
@@ -338,8 +361,8 @@ export function readReview(repo, afterNumber = 5, throughNumber) {
   }
   return {
     repository: repo,
-    afterPr: anchor.number,
-    afterUrl: anchor.html_url,
+    afterPr: anchor?.number ?? null,
+    afterUrl: anchor?.html_url ?? null,
     throughPr: through?.number ?? null,
     cutoff,
     ...reviewTotals(pulls),
@@ -358,12 +381,19 @@ export function formatReview(report) {
     sameHeadRepeats,
     gateDrills,
   } = report;
+  const first = report.pulls[0];
+  const last = report.pulls.at(-1);
   const lines = [
-    "# Dependency delivery review",
+    "# Engineering workflow review",
     "",
-    `${mergedPullRequests}/10 merged PRs · ${successfulHeadShas} distinct successful heads · ${rebuilds} Dependabot rebuilds · ${sameHeadRepeats} same-head repeats · ${gateDrills} gate drills.`,
+    `${mergedPullRequests}/${reviewWindowSize} merged PRs · ${successfulHeadShas} distinct successful heads · ${rebuilds} Dependabot rebuilds · ${sameHeadRepeats} same-head repeats · ${gateDrills} gate drills.`,
     "",
-    `After [#${report.afterPr}](${report.afterUrl}), through ${report.cutoff}.`,
+    first
+      ? `Sample [#${first.number}](${first.url}) to [#${last.number}](${last.url}).`
+      : "No merged PRs in the window.",
+    report.afterPr
+      ? `After [#${report.afterPr}](${report.afterUrl}), through ${report.cutoff}.`
+      : `Through ${report.cutoff}.`,
     "",
     "| PR | Ready (UTC) | Maintainer wait (s) | Queue head to merge (s) | Clarifications | Verification attempts |",
     "| --- | --- | --- | --- | --- | --- |",
@@ -461,14 +491,17 @@ if (
     const { values } = parseArgs({
       options: {
         repo: { type: "string", default: "retroSoC/website" },
-        "after-pr": { type: "string", default: "5" },
+        latest: { type: "boolean" },
+        "after-pr": { type: "string" },
         "through-pr": { type: "string" },
         json: { type: "boolean" },
       },
     });
+    if (values.latest && values["after-pr"] !== undefined)
+      throw new Error("--latest and --after-pr select different windows");
     const review = readReview(
       values.repo,
-      values["after-pr"],
+      values.latest ? null : values["after-pr"],
       values["through-pr"],
     );
     console.log(
