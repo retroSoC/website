@@ -36,6 +36,16 @@ Full verification also runs `pnpm test:workflow` to exercise Git cleanup in disp
 
 After opening a PR, follow the [ordered merge workflow](AGENTS.md#merge-pull-requests-in-order) through CI, any repairs, and branch cleanup.
 
+## Ordinary engineering PRs
+
+`node scripts/ordered-prs.mjs <pr...>` prints a read-only JSON plan for the named PRs in ascending order. Use `--as-given` when the maintainer explicitly chooses another order. A handoff can run the trusted queue entry point from another worktree of the same clone.
+
+For the authorized batch, repeat the command with `--apply`. It records the frozen PR list, branch identities, registered heads, observed main and next action in `retrosoc/ordered-prs.json` under the Git common directory. Each current engineering PR gets one server-timed queue receipt. The command synchronizes a behind branch using its expected old head and verifies the resulting merge tree. Immediately before squashing it checks GitHub's required checks on the exact tested revision and binds the merge to the head SHA.
+
+A nonzero result names the active PR or the unavailable operation. A repair belongs in that PR's worktree. Inspect the change against its task card and run the suggested verification. After pushing an in-scope repair, resume the same ordered batch with `--apply --accept-head <full-repair-sha>`. A wider change needs a maintainer decision. `--timeout <seconds>` bounds each invocation (default 600). Repeating the same invocation reconciles remote results and resumes from the checkpoint. Keep the checkpoint when investigating an interrupted batch.
+
+For a mixed batch, pass `--dependency-approval <saved-report.json>` with the [dependency skill's](.agents/skills/integrate-dependency-prs/SKILL.md) original approval covering exactly its dependency PRs in their execution order. The dedicated dependency runner verifies each semantic update and handles its existing handoff. Final cleanup of engineering PRs uses the [merged-task rules](AGENTS.md#finish-a-merged-task); local material is preserved for handoff.
+
 ## Integrate dependency PRs
 
 From a checkout with frozen dependencies, use `node scripts/dependency-prs.mjs <pr...>` for the named batch's read-only JSON report. The [dependency integration skill](.agents/skills/integrate-dependency-prs/SKILL.md) explains how to bind current authorization to the reported transitions, handle a new head, and resume safely. Publish the report or change remote state only with the maintainer's authorization for that batch.
