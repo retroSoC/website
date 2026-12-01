@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
 import process from "node:process";
 import { parseArgs } from "node:util";
 import { pathToFileURL } from "node:url";
@@ -378,6 +379,7 @@ export function formatReview(report) {
     mergedPullRequests,
     successfulHeadShas,
     rebuilds,
+    newHeadsAfterFailure,
     sameHeadRepeats,
     gateDrills,
   } = report;
@@ -387,6 +389,7 @@ export function formatReview(report) {
     "# Engineering workflow review",
     "",
     `${mergedPullRequests}/${reviewWindowSize} merged PRs · ${successfulHeadShas} distinct successful heads · ${rebuilds} Dependabot rebuilds · ${sameHeadRepeats} same-head repeats · ${gateDrills} gate drills.`,
+    `New heads after failed verification: ${newHeadsAfterFailure ?? "unknown"}.`,
     "",
     first
       ? `Sample [#${first.number}](${first.url}) to [#${last.number}](${last.url}).`
@@ -418,6 +421,21 @@ export function formatReview(report) {
     lines.push(
       `| ${scope} | ${row.attempts} | ${row.measuredFeedback} | ${row.medianFirstFeedbackSeconds} | ${row.runnerSeconds.medianSeconds} (${row.runnerSeconds.measured}) | ${row.frozenInstallRunnerSeconds.medianSeconds} (${row.frozenInstallRunnerSeconds.measured}) |`,
     );
+  lines.push(
+    "",
+    "| Scope | Job | Median runner seconds (measured / attempts) | Median frozen install seconds (measured / attempts) |",
+    "| --- | --- | --- | --- |",
+  );
+  for (const [scope, row] of Object.entries(report.byScope)) {
+    const seconds = (metric) =>
+      metric
+        ? `${metric.medianSeconds} (${metric.measured} / ${row.attempts})`
+        : "—";
+    for (const job of row.jobs ?? [])
+      lines.push(
+        `| ${scope} | ${job.name} | ${seconds(job.runnerSeconds)} | ${seconds(job.frozenInstallRunnerSeconds)} |`,
+      );
+  }
   for (const [label, row] of Object.entries(report.handoffSamples)) {
     lines.push(
       "",
@@ -494,6 +512,7 @@ if (
         latest: { type: "boolean" },
         "after-pr": { type: "string" },
         "through-pr": { type: "string" },
+        "summary-file": { type: "string" },
         json: { type: "boolean" },
       },
     });
@@ -504,6 +523,8 @@ if (
       values.latest ? null : values["after-pr"],
       values["through-pr"],
     );
+    if (values["summary-file"])
+      writeFileSync(values["summary-file"], formatReview(review) + "\n");
     console.log(
       values.json ? JSON.stringify(review, null, 2) : formatReview(review),
     );
