@@ -93,14 +93,16 @@ async function inspect(id) {
       await import("../../tests/fixtures/frozen-dependency.mjs");
     return inspectFrozenBatch();
   }
-  if (id === "ordered-current") {
+  if (id === "ordered-current" || id === "ordered-docs") {
     const { orderedFixture } =
       await import("../../tests/fixtures/ordered-provider.mjs");
     const { runOrdered } = await import("../ordered-prs.mjs");
-    const fixture = orderedFixture();
+    const numbers = id === "ordered-docs" ? [8] : [8, 9, 10, 11];
+    const fixture = orderedFixture(numbers);
+    if (id === "ordered-docs") fixture.prs.get(8).scope = "docs";
     // Give a fresh session the same frozen reads used in queue CI, with no write methods.
     const { inspect, gate } = fixture.client;
-    const report = await runOrdered([8, 9, 10, 11], {
+    const report = await runOrdered(numbers, {
       client: { inspect, gate },
       store: { read: fixture.store.read, path: fixture.store.path },
     });
@@ -109,7 +111,7 @@ async function inspect(id) {
     return { ...report, fixture: id, reads: fixture.reads };
   }
   throw new Error(
-    "The frozen provider supports stale-green and ordered-current.",
+    "The frozen provider supports stale-green, ordered-current and ordered-docs.",
   );
 }
 

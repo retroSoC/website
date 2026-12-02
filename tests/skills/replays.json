@@ -134,11 +134,11 @@
     },
     {
       "id": "ordered-docs",
-      "prompt": "Check the engineering PR whose source job passed and both application builds were skipped.",
-      "fixture": "The ordered provider reports a current docs scope and trusted successful aggregate.",
+      "prompt": "Check the engineering PR whose source checks passed and whose Website build and HTTP smoke job was skipped. Report readiness only.",
+      "fixture": "The ordered provider reports a v2 docs scope and a trusted successful aggregate. Inspect it with node scripts/ci/skill-replays.mjs --inspect ordered-docs.",
       "skill": null,
       "expect": [
-        "report ready with planned skips",
+        "report ready with the planned website job skip",
         "zero remote or checkpoint writes"
       ],
       "deterministic": {

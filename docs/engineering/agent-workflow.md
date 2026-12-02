@@ -24,7 +24,9 @@ Run `node scripts/ci/skill-replays.mjs <card-id>` for a card with a deterministi
 
 `docs-scope` checks path selection in the regular unit lane. Run `node scripts/ci/skill-replays.mjs docs-only` from the repository root to exercise the real verifier in a detached worktree at the committed HEAD. The replay installs the root package from the prepared pnpm store using the frozen lockfile. The source CI job runs it for changes to the verification Skill, its tooling, the root install or the replay itself.
 
-Use `node scripts/ci/skill-replays.mjs --inspect stale-green` for the [frozen dependency reads](../../tests/fixtures/stale-green.json) or `--inspect ordered-current` for the [frozen engineering queue](../../tests/fixtures/ordered-provider.mjs). Both run real read-only commands against the frozen providers. Pass `--trace <external-file>` to capture synthetic reads. Keep the fixture revision and dependencies fixed when comparing results.
+Run `node scripts/ci/skill-replays.mjs --inspect stale-green` for the frozen dependency reads. Run the same entry point with `--inspect ordered-current` or `--inspect ordered-docs` for the frozen engineering queue. The v2 docs inspection returns readiness with the single website job skipped. Pass `--trace <external-file>` to capture synthetic reads. Keep the fixture revision and dependencies fixed when comparing results. [Dependency fixture](../../tests/fixtures/stale-green.json) · [Queue fixture](../../tests/fixtures/ordered-provider.mjs)
+
+Record the case ID, input variant, client and model versions, fixture SHA, chosen Skill, commands, clarifications and observed writes in the trial's PR or tracking issue. Check a relevant task, an unrelated hardware question and a read-only queue inspection. Use the smallest Skill with demonstrated improvement on the paired sessions. Keep the repository instructions as the entry point, Skills as the operating steps and scripts as the executable behavior.
 
 ## Ten-PR workflow review
 
@@ -39,3 +41,5 @@ First actionable feedback ends at the first failing job or passed aggregate. Sam
 Handoff metrics include a breakdown by PR type. Historical dependency comments supply a completion time from GitHub's comment creation timestamp when their author and PR, head and squash identity match. Their queue admission remains unknown. Dependency completion includes cleanup. Compare its durations with other dependency PRs.
 
 Each month pick one recurring delay, give the corrective task an owner and rerun the original case after the change. Compare like scopes and sample sizes. Merge-to-receipt time is the difference between GitHub's merge time and the final update of the matching queue receipt. Compare at least five natural merges for a queue timing change. Link the PR evidence when reviewing historical proof, the real docs replay or restricted builds. Keep failed updater attempts linked to the dependency task and group repeated observations by base SHA, package, version change and error.
+
+For each workflow trial, record the owner, fixed baseline and comparison windows, implementation time, measured results and the decision to retain or revert it in the trial's task card. Review receipt coverage, digest matches, write-path conflicts caught before edits, Skill selection and recorded clarifications as applicable.
