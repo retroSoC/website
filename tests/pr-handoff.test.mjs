@@ -145,6 +145,81 @@ test("ready transitions, invalid legacy fields and late recovery keep distinct e
   assert.equal(handoff(pr, [foreign]).maintainerWaitSeconds, "unknown");
 });
 
+test("historical dependency handoffs use the trusted comment creation time", () => {
+  const dependency = {
+    ...pr,
+    user: { login: "dependabot[bot]" },
+    merged_by: { login: viewer },
+  };
+  const comment = {
+    id: 24,
+    event: "commented",
+    user: { login: viewer },
+    created_at: timestamp(54),
+    updated_at: timestamp(58),
+    body: [
+      "### Dependency merge handoff",
+      "",
+      `PR head ${headSha}. Squash commit ${mergeSha}.`,
+      "",
+      `<!-- retrosoc-dependency-batch:v1:${number}:${mergeSha} -->`,
+    ].join("\r\n"),
+  };
+  const legacy = handoff(dependency, [comment]);
+  assert.equal(legacy.handoffKind, "dependency");
+  assert.equal(legacy.mergeReceiptSeconds, 4);
+  assert.equal(legacy.queueToMergeSeconds, "unknown");
+  assert.equal(legacy.missingQueueReason, "queue-start-unobserved");
+  assert.equal(legacy.handoffEvidenceUrl, pr.html_url + "#issuecomment-24");
+  for (const mismatch of [
+    comment.body.replace(headSha, "c".repeat(40)),
+    comment.body.replaceAll(mergeSha, "c".repeat(40)),
+    comment.body.replace(`v1:${number}:`, "v1:19:"),
+  ]) {
+    const rejected = handoff(dependency, [{ ...comment, body: mismatch }]);
+    assert.equal(rejected.missingHandoffReason, "invalid-receipt");
+    assert.equal(rejected.mergeReceiptSeconds, "unknown");
+  }
+  const foreign = { ...comment, user: { login: "stranger" } };
+  assert.equal(handoff(dependency, [foreign]).mergeReceiptSeconds, "unknown");
+  assert.equal(handoff(pr, [comment]).mergeReceiptSeconds, "unknown");
+  assert.equal(
+    handoff(dependency, [comment, comment]).missingHandoffReason,
+    "ambiguous-receipt",
+  );
+});
+
+test("structured dependency handoffs use the recorded admission and completion times", () => {
+  const p = provider();
+  p.record("automatic", "at-head");
+  p.record("automatic", "merged", { mergeSha });
+  const comment = {
+    ...p.comments[0],
+    updated_at: timestamp(57),
+    body: p.comments[0].body.replace(
+      '"schemaVersion":1',
+      '"schemaVersion":1,"kind":"dependency"',
+    ),
+  };
+  const row = handoff({ ...pr, user: { login: "dependabot[bot]" } }, [comment]);
+  assert.equal(row.queueToMergeSeconds, 40);
+  assert.equal(row.mergeReceiptSeconds, 7);
+  assert.equal(handoff(pr, [comment]).missingHandoffReason, "invalid-receipt");
+  const totals = reviewTotals([
+    { ...row, runs: [] },
+    { handoffKind: "engineering", mergeReceiptSeconds: 17, runs: [] },
+  ]);
+  assert.equal(totals.handoffSamples.mergeReceipt.measured, 2);
+  assert.equal(
+    totals.handoffSamplesByKind.dependency.mergeReceipt.medianSeconds,
+    7,
+  );
+  assert.equal(
+    totals.handoffSamplesByKind.engineering.mergeReceipt.medianSeconds,
+    17,
+  );
+});
+
 test("per-scope runner and install samples exclude partial measurements", () => {
   const jobs = [
     { name: "Select checks", result: "success", seconds: 3 },

@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 export const receiptMarker = "<!-- retrosoc-engineering-handoff:v1 -->";
+export const legacyDependencyHeading = "### Dependency merge handoff";
 const sha = /^[a-f0-9]{40}$/;
 const timeFields = ["queueHeadAt", "manualReadyAt"];
 
@@ -26,6 +27,29 @@ function sourceLink(repo, number, link) {
   )
     throw new Error("Unexpected receipt source");
   return link;
+}
+
+export function readLegacyDependencyReceipt(comment, number) {
+  const lines = (comment?.body ?? "").split(/\r?\n/);
+  if (lines[0] !== legacyDependencyHeading) return null;
+  const markers = lines.filter((line) =>
+    line.startsWith("<!-- retrosoc-dependency-batch:"),
+  );
+  const identity = lines.filter((line) => line.startsWith("PR head "));
+  const match =
+    /^PR head ([a-f0-9]{40})\. Squash commit ([a-f0-9]{40})\.$/.exec(
+      identity[0],
+    );
+  if (
+    identity.length !== 1 ||
+    !match ||
+    markers.length !== 1 ||
+    markers[0] !==
+      `<!-- retrosoc-dependency-batch:v1:${number}:${match[2]} -->` ||
+    !serverTime(comment.created_at)
+  )
+    throw new Error("Invalid legacy dependency handoff");
+  return { kind: "dependency", headSha: match[1], mergeSha: match[2] };
 }
 
 function render(data) {
@@ -61,6 +85,7 @@ export function readRecordedReceipt(comment, repo, number) {
   const data = JSON.parse(line.slice(5, -4));
   if (
     data.schemaVersion !== 1 ||
+    (data.kind !== undefined && data.kind !== "dependency") ||
     data.repo !== repo ||
     data.number !== number ||
     !sha.test(data.headSha) ||
