@@ -45,3 +45,15 @@ Each month pick one recurring delay, give the corrective task an owner and rerun
 For each workflow trial, record the owner, fixed baseline and comparison windows, implementation time, measured results and the decision to retain or revert it in the trial's task card. Review receipt coverage, digest matches, write-path conflicts caught before edits, Skill selection and recorded clarifications as applicable.
 
 For the dependency confirmation trial, compare at least five comparable natural dependency merges across the baseline and candidate. Use the standard standalone command for the baseline and the immediate probe flag for the candidate. The final JSON records time from processing the PR to confirmed merge and GitHub CLI read operations during that interval. Keep those numbers with the server-timed receipt and compare end-to-end queue and cleanup times. Previously merged PRs recovered on resumption lack a comparable local interval.
+
+## Hosted smoke and rollback
+
+From the website checkout, supply the Vercel deployment ID and the full Git SHA being released. Provide a read-capable `VERCEL_TOKEN` through the environment. For team-owned projects set `VERCEL_TEAM_ID`. Use `VERCEL_AUTOMATION_BYPASS_SECRET` when deployment protection requires it for Preview.
+
+```text
+node scripts/smoke-web.mjs --deployment <preview-id> --sha <commit-sha> --environment preview --previous-production <prior-production-id> --record <evidence.json>
+```
+
+Take the previous production ID from the last passing production record. Omit it for an initial deployment. The command checks Vercel metadata, probes the immutable Preview hostname and records the route results. Link the JSON evidence from the release task.
+
+For promotion and an authorized rollback, repeat the smoke with `--environment production --production-origin <https-origin>`. For a rollback, use the restored deployment ID and its original Git SHA. The command verifies that the production alias serves that deployment before and after the probes. Record the promotion or rollback outcome separately from the PR gate. [Launch acceptance](../plans/website-v4.en.md#launch-acceptance) · [Vercel rollback](https://vercel.com/docs/instant-rollback)
