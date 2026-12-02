@@ -1,17 +1,17 @@
 # Website dependency matrix
 
-The root `package.json` defines the single Next.js application and its development tools. The root `pnpm-lock.yaml` pins their complete graphs. Use the pinned Node and pnpm versions before installing from the frozen lockfile.
+The root [package.json](../../package.json) owns the Node range, pnpm pin and direct dependency versions. [.node-version](../../.node-version) owns the exact local and CI Node version. [pnpm-lock.yaml](../../pnpm-lock.yaml) pins the resolved graph.
 
-| Component                           | Pin                         | Upstream                                                                                                                                                                 |
-| ----------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Node.js and pnpm                    | 26.14.0 and 12.25.1         | [Node.js license and notices](https://github.com/nodejs/node/blob/v26.14.0/LICENSE) · [pnpm MIT](https://github.com/pnpm/pnpm/blob/v12.25.1/LICENSE)                     |
-| Next.js, React and React DOM        | 16.4.6, 19.3.1 and 19.3.1   | [Next.js MIT](https://github.com/vercel/next.js) · [React MIT](https://github.com/facebook/react)                                                                        |
-| Fumadocs Core, UI and MDX           | 16.19.8, 16.19.8 and 15.6.4 | [Fumadocs MIT](https://github.com/fuma-nama/fumadocs)                                                                                                                    |
-| Tailwind CSS and its PostCSS plugin | 4.3.5                       | [Tailwind MIT](https://github.com/tailwindlabs/tailwindcss)                                                                                                              |
-| shadcn CLI and Base UI              | 4.23.1 and 1.9.0            | [shadcn MIT](https://github.com/shadcn-ui/ui) · [Base UI MIT](https://github.com/mui/base-ui)                                                                            |
-| TypeScript, ESLint and Prettier     | 6.0.3, 9.39.5 and 3.10.1    | [TypeScript Apache-2.0](https://github.com/microsoft/TypeScript) · [ESLint MIT](https://github.com/eslint/eslint) · [Prettier MIT](https://github.com/prettier/prettier) |
+| Component                           | Upstream                                                                                                                                                                 |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Node.js and pnpm                    | [Node.js license and notices](https://github.com/nodejs/node/blob/main/LICENSE) · [pnpm MIT](https://github.com/pnpm/pnpm/blob/main/LICENSE)                             |
+| Next.js, React and React DOM        | [Next.js MIT](https://github.com/vercel/next.js) · [React MIT](https://github.com/facebook/react)                                                                        |
+| Fumadocs Core, UI and MDX           | [Fumadocs MIT](https://github.com/fuma-nama/fumadocs)                                                                                                                    |
+| Tailwind CSS and its PostCSS plugin | [Tailwind MIT](https://github.com/tailwindlabs/tailwindcss)                                                                                                              |
+| shadcn CLI and Base UI              | [shadcn MIT](https://github.com/shadcn-ui/ui) · [Base UI MIT](https://github.com/mui/base-ui)                                                                            |
+| TypeScript, ESLint and Prettier     | [TypeScript Apache-2.0](https://github.com/microsoft/TypeScript) · [ESLint MIT](https://github.com/eslint/eslint) · [Prettier MIT](https://github.com/prettier/prettier) |
 
-The Fumadocs UI dependency aliases `@fumadocs/base-ui` and uses its matching Core peer. The stylesheet imports the shared shadcn theme and Tailwind preset. The root package pins `@types/node` to Node 26 and uses matching React and React DOM versions. Generate Next.js route types before TypeScript checks. Vercel manages patch versions within the supported Node 26 major. [Vercel Node.js versions](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions)
+The Fumadocs UI dependency aliases `@fumadocs/base-ui` and uses its matching Core peer. The stylesheet imports the shared shadcn theme and Tailwind preset. Keep `@types/node` within the pinned Node major and use matching React and React DOM versions. Generate Next.js route types before TypeScript checks. Vercel manages patch versions within the configured Node major. [Vercel Node.js versions](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions)
 
 Run `node scripts/verify-change.mjs --toolchain` before installation and `pnpm run doctor` after installation. Strict peer checks and the release-age policy are configured in `pnpm-workspace.yaml`. The existing exceptions are pinned to the matching Fumadocs releases. The build allowlist covers esbuild and sharp.
 
@@ -25,7 +25,9 @@ Dependabot groups routine root dependency changes and pinned GitHub Actions refe
 | TypeScript              | 6.0.x patches                | The installed `typescript-eslint` peer range admits the target and the website typecheck passes. [#22](https://github.com/retroSoC/website/issues/22) |
 | `@types/node`           | Within the pinned Node major | The runtime upgrade and root type package pass the full checks together.                                                                              |
 
-Run the advisory check with `node scripts/ci/dependency-advisories.mjs`. The workflow runs weekly on Tuesday at 06:17 UTC and on manual dispatch. Its result is bound to the lockfile SHA-256. [Dependency advisories workflow](../../.github/workflows/dependency-advisories.yml)
+Run the advisory check with `node scripts/ci/dependency-advisories.mjs`. The hosted workflow runs on `main` after changes to the lockfile or audit tooling, each Tuesday at 06:17 UTC, and on manual dispatch. The JSON artifact records the commit, lockfile SHA-256, audit time and result. [Dependency advisories workflow](../../.github/workflows/dependency-advisories.yml)
+
+Run `node scripts/ci/dependency-advisories.mjs --find <lockfile-sha256>` with authenticated GitHub CLI access. `found` links the run and its audit artifact. `missing` means GitHub returned no matching retained artifact. `unknown` means the lookup was unavailable.
 
 | Result     | Exit | Maintainer action                                                                     |
 | ---------- | ---- | ------------------------------------------------------------------------------------- |
@@ -33,7 +35,7 @@ Run the advisory check with `node scripts/ci/dependency-advisories.mjs`. The wor
 | `findings` | 1    | Assess each advisory and record its owner, affected version and proposed remediation. |
 | `unknown`  | 2    | Check registry or toolchain availability and link the evidence needed to retry.       |
 
-On 2026-12-02, a registry audit of the root application lockfile returned `clear` and exit code 0. The audited SHA-256 was `c2549fbf155ff6b81957f147c1bae338246a370c0252b3671f71d58ee65ac363`. The previous advisory records can be reviewed against this lockfile. [ajv tracking issue](https://github.com/retroSoC/website/issues/27) · [glob tracking issue](https://github.com/retroSoC/website/issues/28)
+The v4 cutover audit recorded `clear` for the #37 lockfile. Use its evidence for that revision and look up a new result after the digest changes. [PR #37](https://github.com/retroSoC/website/pull/37) · [ajv tracking issue](https://github.com/retroSoC/website/issues/27) · [glob tracking issue](https://github.com/retroSoC/website/issues/28)
 
 ## Build verification
 

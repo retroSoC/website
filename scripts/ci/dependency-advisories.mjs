@@ -1,11 +1,16 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
+import { githubApi, repository } from "./github.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
+const workflow = ".github/workflows/dependency-advisories.yml";
+const digestPattern = /^[a-f0-9]{64}$/;
+const shaPattern = /^[a-f0-9]{40}$/;
 const severities = ["info", "low", "moderate", "high", "critical"];
 
 function unknown(reason) {
@@ -81,8 +86,38 @@ function auditLockfile() {
   const lockPath = join(root, "pnpm-lock.yaml");
   const digest = () =>
     createHash("sha256").update(readFileSync(lockPath)).digest("hex");
+  const commit = () => {
+    const git = spawnSync("git", ["rev-parse", "--verify", "HEAD"], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 5000,
+      windowsHide: true,
+    });
+    return git.status === 0 ? git.stdout.trim() : null;
+  };
+  const commitSha = commit();
+  let lockfileSha256;
   try {
-    const lockfileSha256 = digest();
+    lockfileSha256 = digest();
+  } catch {
+    return { commitSha, ...unknown("The project lockfile could not be read.") };
+  }
+  const input = { commitSha, lockfileSha256 };
+  if (
+    !shaPattern.test(commitSha) ||
+    (process.env.GITHUB_ACTIONS === "true" &&
+      commitSha !== process.env.GITHUB_SHA)
+  )
+    return {
+      ...input,
+      ...unknown("The checked-out commit could not be confirmed."),
+    };
+  if (process.env.DEPENDENCY_AUDIT_TOOLCHAIN === "unavailable")
+    return {
+      ...input,
+      ...unknown("The pinned toolchain could not be prepared."),
+    };
+  try {
     const options = {
       cwd: root,
       encoding: "utf8",
@@ -97,14 +132,82 @@ function auditLockfile() {
       process.platform === "win32"
         ? spawnSync("pnpm audit --json", { ...options, shell: true })
         : spawnSync("pnpm", ["audit", "--json"], options);
-    if (digest() !== lockfileSha256)
-      return unknown("The lockfile changed during the registry query.");
+    if (digest() !== lockfileSha256 || commit() !== commitSha)
+      return {
+        ...input,
+        ...unknown("The checkout changed during the registry query."),
+      };
     return {
-      lockfileSha256,
+      ...input,
       ...classifyAudit(run.error ? null : run.status, run.stdout),
     };
   } catch {
-    return unknown("The project lockfile could not be read.");
+    return {
+      ...input,
+      ...unknown("The project lockfile could not be verified."),
+    };
+  }
+}
+
+const artifactName = (digest) => "dependency-advisories-" + digest;
+
+export function findAudit(digest, request = githubApi) {
+  if (!digestPattern.test(digest))
+    throw new Error("Expected a full lowercase lockfile SHA-256.");
+  const result = { lockfileSha256: digest };
+  const name = artifactName(digest);
+  try {
+    const pages = request(
+      "actions/artifacts?name=" + name + "&per_page=100",
+      "--method",
+      "GET",
+      "--paginate",
+      "--slurp",
+    );
+    const candidates = pages
+      .flatMap((page) => page.artifacts)
+      .filter(
+        (entry) =>
+          entry?.name === name &&
+          entry.expired === false &&
+          Number.isSafeInteger(entry.id) &&
+          Number.isSafeInteger(entry.workflow_run?.id) &&
+          entry.workflow_run.head_branch === "main",
+      )
+      .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id);
+    for (const entry of candidates) {
+      const run = request(
+        "actions/runs/" + entry.workflow_run.id,
+        "--method",
+        "GET",
+      );
+      if (
+        run.path !== workflow ||
+        run.head_branch !== "main" ||
+        run.head_sha !== entry.workflow_run.head_sha ||
+        !shaPattern.test(run.head_sha) ||
+        run.status !== "completed"
+      )
+        continue;
+      const url =
+        "https://github.com/" +
+        repository +
+        "/actions/runs/" +
+        entry.workflow_run.id;
+      return {
+        ...result,
+        status: "found",
+        commitSha: run.head_sha,
+        runUrl: url,
+        artifactUrl: url + "/artifacts/" + entry.id,
+      };
+    }
+    return { ...result, status: "missing" };
+  } catch {
+    return {
+      ...result,
+      ...unknown("GitHub could not confirm the audit evidence."),
+    };
   }
 }
 
@@ -113,7 +216,10 @@ function render(result) {
     "## Dependency advisories",
     "",
     `Registry result **${result.status}**.`,
+    "",
+    `Audit time: ${result.checkedAt}`,
   ];
+  if (result.commitSha) lines.push("", `Commit: ${result.commitSha}`);
   if (result.lockfileSha256)
     lines.push("", `Lockfile SHA-256: ${result.lockfileSha256}`);
   if (result.reason) lines.push("", result.reason);
@@ -129,9 +235,34 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  const result = auditLockfile();
-  console.log(JSON.stringify(result));
-  if (process.env.GITHUB_STEP_SUMMARY)
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, render(result));
-  process.exitCode = { clear: 0, findings: 1, unknown: 2 }[result.status];
+  try {
+    const { values } = parseArgs({ options: { find: { type: "string" } } });
+    if (values.find !== undefined) {
+      const result = findAudit(values.find);
+      console.log(JSON.stringify(result));
+      process.exitCode = result.status === "found" ? 0 : 2;
+    } else {
+      const result = {
+        schemaVersion: 1,
+        ...auditLockfile(),
+        checkedAt: new Date().toISOString(),
+      };
+      const json = JSON.stringify(result);
+      console.log(json);
+      if (process.env.GITHUB_STEP_SUMMARY)
+        appendFileSync(process.env.GITHUB_STEP_SUMMARY, render(result));
+      if (process.env.DEPENDENCY_AUDIT_FILE) {
+        writeFileSync(process.env.DEPENDENCY_AUDIT_FILE, json + "\n");
+        if (result.lockfileSha256 && process.env.GITHUB_OUTPUT)
+          appendFileSync(
+            process.env.GITHUB_OUTPUT,
+            "artifact=" + artifactName(result.lockfileSha256) + "\n",
+          );
+      }
+      process.exitCode = { clear: 0, findings: 1, unknown: 2 }[result.status];
+    }
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 2;
+  }
 }

@@ -12,7 +12,11 @@ import { delimiter, join } from "node:path";
 import process from "node:process";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { classifyAudit } from "../scripts/ci/dependency-advisories.mjs";
+import { createHash } from "node:crypto";
+import {
+  classifyAudit,
+  findAudit,
+} from "../scripts/ci/dependency-advisories.mjs";
 
 const emptyCounts = { info: 0, low: 0, moderate: 0, high: 0, critical: 0 };
 const example = {
@@ -97,6 +101,8 @@ test("an unreachable registry produces a redacted unknown Actions summary", (t) 
   const windows = process.platform === "win32";
   const shim = join(dir, windows ? "pnpm.cmd" : "pnpm");
   const summary = join(dir, "summary.md");
+  const record = join(dir, "audit.json");
+  const output = join(dir, "output");
   const calls = join(dir, "calls");
   const response = '{"error":{"message":"secret-sentinel"}}';
   const script = windows
@@ -130,6 +136,8 @@ test("an unreachable registry produces a redacted unknown Actions summary", (t) 
         PATH: dir + delimiter + process.env.PATH,
         AUDIT_CALLS: calls,
         GITHUB_STEP_SUMMARY: summary,
+        DEPENDENCY_AUDIT_FILE: record,
+        GITHUB_OUTPUT: output,
       },
     },
   );
@@ -137,8 +145,70 @@ test("an unreachable registry produces a redacted unknown Actions summary", (t) 
   assert.equal(readFileSync(calls, "utf8").trim(), "audit --json");
   const evidence = JSON.parse(run.stdout);
   assert.equal(evidence.status, "unknown");
-  assert.match(evidence.lockfileSha256, /^[a-f0-9]{64}$/);
+  assert.equal(evidence.schemaVersion, 1);
+  assert.match(evidence.commitSha, /^[a-f0-9]{40}$/);
+  assert.ok(Number.isFinite(Date.parse(evidence.checkedAt)));
+  const actualDigest = createHash("sha256")
+    .update(readFileSync(new URL("../pnpm-lock.yaml", import.meta.url)))
+    .digest("hex");
+  assert.equal(evidence.lockfileSha256, actualDigest);
+  assert.deepEqual(JSON.parse(readFileSync(record, "utf8")), evidence);
+  assert.equal(
+    readFileSync(output, "utf8"),
+    `artifact=dependency-advisories-${actualDigest}\n`,
+  );
   const markdown = readFileSync(summary, "utf8");
   assert.match(markdown, /\*\*unknown\*\*/);
   assert.doesNotMatch(markdown + run.stdout + run.stderr, /secret-sentinel/);
+});
+
+test("looking up a changed lockfile requires evidence from the main audit workflow", () => {
+  const digest = "a".repeat(64);
+  const next = "b".repeat(64);
+  const head = "c".repeat(40);
+  const artifact = {
+    id: 123,
+    name: "dependency-advisories-" + digest,
+    expired: false,
+    created_at: "2026-12-02T01:00:00Z",
+    workflow_run: { id: 42, head_branch: "main", head_sha: head },
+  };
+  const request = (path) => {
+    if (path.startsWith("actions/artifacts?name="))
+      return [
+        { artifacts: [artifact, { ...artifact, id: 124, expired: true }] },
+      ];
+    assert.equal(path, "actions/runs/42");
+    return {
+      path: ".github/workflows/dependency-advisories.yml",
+      status: "completed",
+      head_branch: "main",
+      head_sha: head,
+      conclusion: "failure",
+    };
+  };
+  assert.equal(findAudit(digest, request).status, "found");
+  assert.match(
+    findAudit(digest, request).artifactUrl,
+    /runs\/42\/artifacts\/123$/,
+  );
+  assert.deepEqual(findAudit(next, request), {
+    lockfileSha256: next,
+    status: "missing",
+  });
+  assert.equal(
+    findAudit(digest, (path) => {
+      const value = request(path);
+      return Array.isArray(value)
+        ? value
+        : { ...value, path: ".github/workflows/verify.yml" };
+    }).status,
+    "missing",
+  );
+  assert.equal(
+    findAudit(digest, () => {
+      throw new Error("Network unavailable");
+    }).status,
+    "unknown",
+  );
 });
