@@ -117,6 +117,7 @@ export async function integrate(
   const completed = [];
   for (const [i, number] of numbers.entries()) {
     let previous = "";
+    let admitted = false;
     for (;;) {
       if (now() >= deadline)
         throw new Error(
@@ -124,6 +125,13 @@ export async function integrate(
         );
       const current = client.inspect(number);
       checkIntent(originals[i], current);
+      if (!admitted && !current.pr.merged) {
+        admitted = Boolean(client.receipt(current, "at-head"));
+        if (!admitted) {
+          await sleep(Math.min(10000, Math.max(0, deadline - now())));
+          continue;
+        }
+      }
       const gate = client.readiness(current);
       const status = `#${number} ${current.headSha} · ${gate.reason}`;
       if (status !== previous) log(status);
@@ -132,7 +140,7 @@ export async function integrate(
         throw new Error(status + (gate.url ? " " + gate.url : ""));
       if (gate.state === "merged" && current.pr.merged) {
         client.finish(number);
-        client.handoff(current, gate);
+        client.receipt(current, "merged", gate);
         completed.push({
           number,
           headSha: current.headSha,

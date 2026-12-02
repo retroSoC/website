@@ -264,7 +264,7 @@ function provider() {
       installSeconds: null,
     })),
   });
-  function request(path) {
+  function request(path, ...args) {
     if (path === "pulls/6") return pr();
     if (path === "git/ref/heads/main") return { object: { sha: main } };
     if (path === "git/commits/" + s(6))
@@ -315,6 +315,33 @@ function provider() {
             : [],
       };
     if (path.startsWith("issues/6/comments?")) return [clone(comments)];
+    if (path === "issues/6/comments" || path === "issues/comments/42") {
+      const method = args[args.indexOf("--method") + 1];
+      const { body } = JSON.parse(
+        readFileSync(args[args.indexOf("--input") + 1], "utf8"),
+      );
+      let comment = comments[0];
+      if (method === "POST") {
+        assert.equal(comments.length, 0);
+        comment = {
+          id: 42,
+          user: { login: "reviewer" },
+          created_at: "2026-12-01T00:00:00Z",
+        };
+        comments.push(comment);
+      } else {
+        assert.equal(method, "PATCH");
+        assert.equal(comment.id, 42);
+      }
+      comment.body = body;
+      comment.updated_at = merged ? "2026-12-01T00:00:10Z" : comment.created_at;
+      writes.push([merged ? "handoff" : "admit", head]);
+      if (failAfterComment) {
+        failAfterComment = false;
+        throw Error("Reply lost");
+      }
+      return clone(comment);
+    }
     throw Error("Unexpected fixture request " + path);
   }
   function invoke(...args) {
@@ -351,18 +378,6 @@ function provider() {
       writes.push(["merge", head]);
       merged = true;
       main = merge;
-      return "";
-    }
-    if (args[0] === "pr" && args[1] === "comment") {
-      writes.push(["handoff", head]);
-      comments.push({
-        user: { login: "reviewer" },
-        body: readFileSync(last, "utf8"),
-      });
-      if (failAfterComment) {
-        failAfterComment = false;
-        throw Error("Reply lost");
-      }
       return "";
     }
     throw Error("Unexpected fixture invocation " + args.join(" "));
@@ -535,7 +550,7 @@ test("waits across the stale green run and merges only an equivalent current hea
     sleep: async () => {
       ticks++;
       if (ticks === 1) {
-        assert.deepEqual(f.writes, []);
+        assert.deepEqual(f.writes, [["admit", f.old]]);
         f.rebuild();
       }
     },
@@ -545,10 +560,14 @@ test("waits across the stale green run and merges only an equivalent current hea
     [f.fresh],
   );
   assert.deepEqual(f.writes, [
+    ["admit", f.old],
     ["merge", f.fresh],
     ["cleanup", f.fresh],
     ["handoff", f.fresh],
   ]);
+  assert.equal(f.comments.length, 1);
+  assert.match(f.comments[0].body, new RegExp(f.fresh));
+  assert.match(f.comments[0].body, /"kind":"dependency"/);
 });
 
 test("timeouts, preserved local material and a lost handoff reply resume with the same receipt", async () => {
@@ -566,18 +585,25 @@ test("timeouts, preserved local material and a lost handoff reply resume with th
     },
   };
   f.pending();
+  f.interruptComment();
+  await assert.rejects(integrate([6], options), /Reply lost/);
   await assert.rejects(integrate([6], { ...options, timeout: 1 }), /Timed out/);
-  assert.deepEqual(f.writes, []);
+  assert.deepEqual(f.writes, [["admit", f.old]]);
   f.ready();
   f.material(true);
   await assert.rejects(integrate([6], options), /Preserve untracked/);
-  assert.deepEqual(f.writes, [["merge", f.old]]);
+  assert.deepEqual(f.writes, [
+    ["admit", f.old],
+    ["merge", f.old],
+  ]);
   f.material(false);
   f.interruptComment();
   await assert.rejects(integrate([6], options), /Reply lost/);
   await integrate([6], options);
   assert.equal(f.comments.length, 1);
   assert.equal(f.writes.filter(([type]) => type === "merge").length, 1);
+  assert.equal(f.writes.filter(([type]) => type === "admit").length, 1);
+  assert.equal(f.writes.filter(([type]) => type === "handoff").length, 1);
 });
 
 test("an earlier merge advances main and forces a fresh review of the remaining batch", async () => {
@@ -596,8 +622,8 @@ test("an earlier merge advances main and forces a fresh review of the remaining 
       if (row.number === 7) second.advance();
     },
     finish: (n) => host(n).client.finish(6),
-    handoff: (row, gate) =>
-      host(row.number).client.handoff({ ...row, number: 6 }, gate),
+    receipt: (row, phase, gate) =>
+      host(row.number).client.receipt({ ...row, number: 6 }, phase, gate),
   };
   const { approval } = await integrate([7, 6], { client });
   let sawWait = false;
@@ -656,4 +682,29 @@ test("a resumed merged PR can finish when its historical checks are gone", async
   f.setMode("old-rules");
   await integrate([6], { client: f.client, approval, apply: true, log() {} });
   assert.equal(f.comments.length, 1);
+});
+
+test("an existing legacy dependency receipt survives a repeated merge handoff", async () => {
+  const f = provider();
+  const { approval } = await integrate([6], { client: f.client });
+  f.setMerged();
+  const legacy = {
+    user: { login: "reviewer" },
+    created_at: "2026-12-01T00:00:10Z",
+    body: [
+      "### Dependency merge handoff",
+      `PR head ${f.old}. Squash commit ${f.merge}.`,
+      `<!-- retrosoc-dependency-batch:v1:6:${f.merge} -->`,
+    ].join("\n"),
+  };
+  f.comments.push(clone(legacy));
+  const options = { client: f.client, approval, apply: true, log() {} };
+  await integrate([6], options);
+  assert.deepEqual(f.comments, [legacy]);
+  f.comments[0].body = legacy.body.replace(f.old, s(99));
+  await assert.rejects(integrate([6], options), /needs reconciliation/);
+  assert.deepEqual(f.writes, [
+    ["cleanup", f.old],
+    ["cleanup", f.old],
+  ]);
 });

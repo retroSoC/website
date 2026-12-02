@@ -1,12 +1,10 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { finishMergedTask } from "../finish-merged-task.mjs";
 import { inspectDependencyDiff } from "./dependency-intent.mjs";
 import { groupObservation } from "./dependency-groups.mjs";
 
 import { githubApi, githubCli, repository } from "./github.mjs";
 import { createPrVerification, mergeProof } from "./pr-verification.mjs";
+import { recordPrReceipt } from "./pr-receipt.mjs";
 import { successProof } from "./verification-record.mjs";
 export { checkOrigin, repository } from "./github.mjs";
 export { checkProtection, trustedGate } from "./pr-verification.mjs";
@@ -32,15 +30,6 @@ export function trustedPr(pr, number) {
     throw new Error(
       `#${number} is outside the same-repository, main-targeted Dependabot batch.`,
     );
-}
-
-function scratch(fn) {
-  const dir = mkdtempSync(join(tmpdir(), "retrosoc-pr-evidence-"));
-  try {
-    return fn(dir);
-  } finally {
-    rmSync(dir, { force: true, recursive: true, maxRetries: 3 });
-  }
 }
 
 // Keep the dependency API and its full-scope requirement for existing callers.
@@ -70,6 +59,7 @@ export function githubClient({
 } = {}) {
   const diffs = new Map();
   const verify = createPrVerification({ request: api, invoke: gh });
+  let viewer;
   function diff(base, head) {
     if (!sha.test(base) || !sha.test(head))
       throw new Error("Expected immutable base and head SHAs.");
@@ -202,9 +192,12 @@ export function githubClient({
         log: (message) => console.error(message),
       });
     },
-    handoff(item, gate) {
-      const marker = `<!-- retrosoc-dependency-batch:v1:${item.number}:${item.pr.merge_commit_sha} -->`;
-      const viewer = gh(
+    receipt(item, phase, gate) {
+      if (phase === "at-head") {
+        const current = pull(item.number);
+        if (current.merged || current.head.sha !== item.headSha) return null;
+      }
+      viewer ??= gh(
         "api",
         "--hostname",
         "github.com",
@@ -212,52 +205,35 @@ export function githubClient({
         "--jq",
         ".login",
       ).trim();
-      const pages = api(
-        "issues/" + item.number + "/comments?per_page=100",
-        "--paginate",
-        "--slurp",
+      const details = gate
+        ? [
+            ...item.changes.map(
+              (change) =>
+                `- ${change.path} · ${change.dependency} · ${change.from} → ${change.to}`,
+            ),
+            "",
+            gate.proof?.testedSha
+              ? "Checked-out SHA " + gate.proof.testedSha + "."
+              : "The workflow summary records the checked-out revision where available.",
+            gate.reason + ".",
+            "",
+            "The merged-task audit verified main and the topic refs. Recovery uses a revert of this squash and a fresh full verification.",
+          ]
+        : [];
+      return recordPrReceipt(
+        {
+          repo: repository,
+          number: item.number,
+          mode: "automatic",
+          phase,
+          headSha: item.headSha,
+          mergeSha: item.pr.merged ? item.pr.merge_commit_sha : null,
+          runUrl: gate?.url ?? null,
+          kind: "dependency",
+          details,
+        },
+        { api, viewer },
       );
-      if (
-        pages
-          .flat()
-          .some((c) => c.user?.login === viewer && c.body?.includes(marker))
-      )
-        return;
-      const body = [
-        "### Dependency merge handoff",
-        "",
-        ...item.changes.map(
-          (c) => `- ${c.path} · ${c.dependency} · ${c.from} → ${c.to}`,
-        ),
-        "",
-        `PR head ${item.headSha}. Squash commit ${item.pr.merge_commit_sha}.`,
-        gate.proof?.testedSha
-          ? "Checked-out SHA " + gate.proof.testedSha + "."
-          : "The workflow summary records the checked-out revision where available.",
-        gate.url
-          ? `[GitHub Actions run](${gate.url}) · ${gate.reason}.`
-          : gate.reason,
-        "",
-        "See the linked jobs for the checks selected for this revision and their actual outcomes. Hosted deployments have separate evidence.",
-        "",
-        "The merged-task audit verified main and the topic refs. Recovery uses a revert of this squash with its dependency files and a fresh full verification.",
-        "",
-        marker,
-        "",
-      ].join("\n");
-      scratch((dir) => {
-        const file = join(dir, "handoff.md");
-        writeFileSync(file, body);
-        gh(
-          "pr",
-          "comment",
-          String(item.number),
-          "--repo",
-          repo,
-          "--body-file",
-          file,
-        );
-      });
     },
   };
 }
