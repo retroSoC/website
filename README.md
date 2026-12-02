@@ -1,6 +1,6 @@
 # retroSoC website
 
-The official retroSoC website and hardware documentation use one root Next.js application, Fumadocs and a shared shadcn/ui theme. The v4 plan specifies direct purchase links to a separately hosted WooCommerce store and future website accounts through Supabase Auth. Repository content is in English.
+The official retroSoC website and hardware documentation use one root Next.js application, Fumadocs and a shared shadcn/ui theme. The v4.1 plan defines the remaining public content and Supabase account deliveries, with direct purchase links to a separately hosted WooCommerce store. The first complete website release includes usable accounts; public content can ship earlier as an interim release. Engineering content is in English; public localized content uses its intended language.
 
 ## Start developing
 
@@ -42,6 +42,8 @@ After opening a PR, follow the [ordered merge workflow](AGENTS.md#merge-pull-req
 
 `node scripts/ordered-prs.mjs <pr...>` prints a read-only JSON plan for the named PRs in ascending order. Use `--as-given` when the maintainer explicitly chooses another order. A handoff can run the trusted queue entry point from another worktree of the same clone.
 
+Changes to public pages, account behavior or runtime configuration also need the plan's Preview and applicable browser/content/account evidence for the current head. The queue does not validate that evidence and may synchronize the branch, changing its head. For these release-bearing PRs, use the read-only plan and follow the separate synchronization, evidence review and expected-head merge steps in [AGENTS](AGENTS.md#merge-pull-requests-in-order). Engineering-prose-only PRs can use the automatic queue below.
+
 For the authorized batch, repeat the command with `--apply`. It records the frozen PR list, branch identities, registered heads, observed main and next action in `retrosoc/ordered-prs.json` under the Git common directory. Each current engineering PR gets one server-timed queue receipt. The command synchronizes a behind branch using its expected old head and verifies the resulting merge tree. Immediately before squashing it checks GitHub's required checks on the exact tested revision and binds the merge to the head SHA.
 
 A nonzero result names the active PR or the unavailable operation. A repair belongs in that PR's worktree. Inspect the change against its task card and run the suggested verification. After pushing an in-scope repair, resume the same ordered batch with `--apply --accept-head <full-repair-sha>`. A wider change needs a maintainer decision. `--timeout <seconds>` bounds each invocation (default 600). Repeating the same invocation reconciles remote results and resumes from the checkpoint. Keep the checkpoint when investigating an interrupted batch.
@@ -60,7 +62,7 @@ Rehearse the same decision offline with `node scripts/ci/skill-replays.mjs --ins
 
 ## Project documents
 
-- [Website technical plan v4.0](docs/plans/website-v4.en.md) and [launch acceptance criteria](docs/plans/website-v4.en.md#launch-acceptance)
+- [Website technical plan v4.1](docs/plans/website-v4.en.md) and [launch acceptance criteria](docs/plans/website-v4.en.md#launch-acceptance)
 - [Engineering workflow and handoffs](docs/engineering/agent-workflow.md)
 - [Contributor and agent instructions](AGENTS.md)
 - [Apache License 2.0](LICENSE)
