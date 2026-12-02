@@ -17,6 +17,7 @@ import {
   updaterIssues,
   windowPulls,
 } from "./review-data.mjs";
+import { verificationJobs } from "./verification-record.mjs";
 
 function gh(args) {
   try {
@@ -139,15 +140,13 @@ function readPrRun(repo, pr, run, cutoff, warnings) {
       }
       const metrics = attemptMetrics(jobs, startedAt, cutoff);
       if (evidence?.jobs && Array.isArray(metrics.jobs)) {
-        for (const row of evidence.jobs) {
-          const names = {
-            quality: "Source checks",
-            web: "Storefront build and HTTP smoke",
-            backend: "Backend build and event smoke",
-          };
-          const metric = metrics.jobs.find(
-            (job) => job.name === names[row.job],
-          );
+        const profile = verificationJobs(
+          evidence.schemaVersion,
+          evidence.scope,
+        );
+        for (const { job, name } of profile) {
+          const metric = metrics.jobs.find((entry) => entry.name === name);
+          const row = evidence.jobs.find((entry) => entry.job === job);
           if (metric) metric.installSeconds = row.installSeconds ?? "unknown";
         }
       }
@@ -158,6 +157,7 @@ function readPrRun(repo, pr, run, cutoff, warnings) {
         baseSha: evidence?.baseSha ?? "unknown",
         testedSha: evidence?.testedSha ?? "unknown",
         scope: evidence?.scope ?? "unknown",
+        verificationSchemaVersion: evidence?.schemaVersion ?? null,
         startedAt,
         createdAt: run.created_at,
         cutoffMembership,
@@ -436,7 +436,15 @@ export function formatReview(report) {
     "| Scope | Attempts | Measured feedback | Median first feedback (s) | Median summed runner seconds (n) | Median summed install seconds (n) |",
     "| --- | --- | --- | --- | --- | --- |",
   );
-  for (const [scope, row] of Object.entries(report.byScope))
+  const timingRows = Object.entries(report.byScope).flatMap(([scope, row]) =>
+    row.byVerificationSchema
+      ? Object.entries(row.byVerificationSchema).map(([version, metrics]) => [
+          `${scope} (v${version})`,
+          metrics,
+        ])
+      : [[scope, row]],
+  );
+  for (const [scope, row] of timingRows)
     lines.push(
       `| ${scope} | ${row.attempts} | ${row.measuredFeedback} | ${row.medianFirstFeedbackSeconds} | ${row.runnerSeconds.medianSeconds} (${row.runnerSeconds.measured}) | ${row.frozenInstallRunnerSeconds.medianSeconds} (${row.frozenInstallRunnerSeconds.measured}) |`,
     );
@@ -445,7 +453,7 @@ export function formatReview(report) {
     "| Scope | Job | Median runner seconds (measured / attempts) | Median frozen install seconds (measured / attempts) |",
     "| --- | --- | --- | --- |",
   );
-  for (const [scope, row] of Object.entries(report.byScope)) {
+  for (const [scope, row] of timingRows) {
     const seconds = (metric) =>
       metric
         ? `${metric.medianSeconds} (${metric.measured} / ${row.attempts})`

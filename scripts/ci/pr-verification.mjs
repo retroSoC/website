@@ -8,11 +8,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { githubApi, githubCli, repository } from "./github.mjs";
-import { commandsFor } from "./check-plan.mjs";
 import {
-  jobNames,
   parseVerificationLog,
   successProof,
+  verificationJobs,
 } from "./verification-record.mjs";
 
 const appId = 15368;
@@ -104,9 +103,10 @@ function proofIdentity(number, head, gate) {
 export function mergeProof(log, number, head, gate, requiredScope) {
   const identity = proofIdentity(number, head, gate);
   const data = parseVerificationLog(log, identity);
-  if (data.schemaVersion === 1)
+  if (data.schemaVersion)
     return {
       ...successProof(data, identity, requiredScope),
+      schemaVersion: data.schemaVersion,
       scope: data.scope,
       source: "verification.json",
       url: gate.url,
@@ -204,6 +204,7 @@ function readProof(number, head, gate, requiredScope, api, gh, historical) {
   if (record === null) return proof;
   return {
     ...successProof(record, proofIdentity(number, head, gate), requiredScope),
+    schemaVersion: record.schemaVersion,
     scope: record.scope,
     source: "verification artifact",
     url,
@@ -257,11 +258,13 @@ function requiredStatus(rules, rows, gate) {
     };
 }
 
-function selectedJobError(jobs, scope, gate) {
-  const selection = commandsFor(scope);
-  for (const [key, name] of Object.entries(jobNames)) {
-    const expected =
-      key === "plan" || selection[key].length ? "success" : "skipped";
+function selectedJobError(jobs, proof, gate) {
+  const { scope } = proof;
+  for (const { name, selected } of verificationJobs(
+    proof.schemaVersion ?? 1,
+    scope,
+  )) {
+    const expected = selected ? "success" : "skipped";
     const matches = jobs.filter((job) => job.name === name);
     if (
       matches.length !== 1 ||
@@ -422,11 +425,7 @@ export function createPrVerification({
             : "The tested checkout does not include the current main and PR head.",
           proof,
         };
-      const jobError = selectedJobError(
-        attemptJobs(api, gate),
-        proof.scope,
-        gate,
-      );
+      const jobError = selectedJobError(attemptJobs(api, gate), proof, gate);
       if (jobError) return jobError;
     } catch (error) {
       if (!historical) throw error;

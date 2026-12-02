@@ -7,12 +7,14 @@ import { join } from "node:path";
 import { githubCli } from "../scripts/ci/github.mjs";
 import { orderedGithub } from "../scripts/ci/ordered-github.mjs";
 import real from "./fixtures/verification/pr-10.json" with { type: "json" };
-import { commandsFor } from "../scripts/ci/check-plan.mjs";
 import {
   createPrVerification,
   mergeProof,
 } from "../scripts/ci/pr-verification.mjs";
-import { aggregateLog, jobNames } from "../scripts/ci/verification-record.mjs";
+import {
+  aggregateLog,
+  verificationJobs,
+} from "../scripts/ci/verification-record.mjs";
 
 const {
   repository,
@@ -29,19 +31,21 @@ const marker = (data) =>
   "PR verification\tRead summary\t2026-12-01T03:52:21Z VERIFICATION_JSON " +
   JSON.stringify(data);
 
-function fixture(scope = "docs") {
+function fixture(scope = "docs", schemaVersion = 2) {
   const branch = "dev/evidence-fixture",
     jobId = 96;
-  const selection = commandsFor(scope);
-  const record = JSON.parse(JSON.stringify(real));
-  record.scope = scope;
-  for (const row of record.jobs) {
-    row.selected = row.job === "plan" || selection[row.job].length > 0;
-    row.result = row.selected ? "success" : "skipped";
-    row.reason = row.selected
-      ? "Selected for " + scope
-      : "Outside " + scope + " scope";
-  }
+  const selection = verificationJobs(schemaVersion, scope);
+  const record = {
+    ...real,
+    schemaVersion,
+    scope,
+    jobs: selection.map(({ job, selected }) => ({
+      job,
+      selected,
+      result: selected ? "success" : "skipped",
+      installSeconds: null,
+    })),
+  };
   const gateUrl = runUrl.replace("/attempts/" + attempt, "") + "/job/" + jobId;
   const pr = {
     number,
@@ -67,7 +71,7 @@ function fixture(scope = "docs") {
   };
   const jobs = record.jobs.map((row, i) => ({
     id: i + 1,
-    name: jobNames[row.job],
+    name: selection[i].name,
     status: "completed",
     conclusion: row.result,
     html_url: "https://github.com/example/jobs/" + (i + 1),
@@ -202,6 +206,7 @@ test("the published PR 10 v1 record is readable by retrospective, engineering an
     assert.deepEqual(mergeProof(text, number, headSha, gate, requiredScope), {
       baseSha: main,
       testedSha,
+      schemaVersion: 1,
       scope: "full",
       source: "verification.json",
       url: runUrl,
@@ -212,15 +217,21 @@ test("the published PR 10 v1 record is readable by retrospective, engineering an
   ])
     assert.throws(() => aggregateLog(text, wrong));
   assert.throws(() => aggregateLog(text + "\n" + text, identity));
+  assert.throws(
+    () => aggregateLog(marker({ ...real, schemaVersion: 2 }), identity),
+    /job rows/,
+  );
   assert.throws(() =>
     aggregateLog("VERIFICATION_JSON " + "x".repeat(128 * 1024), identity),
   );
 });
 
-test("engineering scopes allow exactly the selected jobs and their legitimate skips", () => {
-  for (const scope of ["docs", "web", "backend", "full"]) {
+test("v2 engineering scopes allow exactly the selected jobs and their legitimate skips", () => {
+  for (const scope of ["docs", "full"]) {
     const f = fixture(scope);
-    assert.equal(f.verify().state, "ready", scope);
+    const gate = f.verify();
+    assert.equal(gate.state, "ready", scope);
+    assert.equal(gate.proof.schemaVersion, 2);
     const optional = f.jobs.find((j) => j.conclusion === "skipped");
     if (optional) {
       assert.throws(
@@ -307,7 +318,7 @@ test("historical verification recovers a tested revision only from matching evid
 });
 
 test("a historical docs summary is bound to its head and verified against the actual attempt's job rows", () => {
-  const f = fixture();
+  const f = fixture("docs", 1);
   f.facts.log =
     "PR head: " +
     headSha +

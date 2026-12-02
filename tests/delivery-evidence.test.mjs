@@ -526,6 +526,97 @@ test("updater failures from the same base and exact candidate retain both source
   assert.deepEqual(group[0].sources, ["run1", "run2"]);
 });
 
+test("mixed verification versions preserve the scope key and publish comparable timings", () => {
+  const common = [
+    { name: "Select checks", result: "success", seconds: 1 },
+    {
+      name: "Source checks",
+      result: "success",
+      seconds: 10,
+      installSeconds: 5,
+    },
+    { name: "PR verification", result: "success", seconds: 2 },
+  ];
+  const run = { scope: "full", kind: "initial", conclusion: "success" };
+  const report = reviewTotals([
+    {
+      runs: [
+        {
+          ...run,
+          verificationSchemaVersion: 1,
+          jobs: [
+            ...common,
+            {
+              name: "Storefront build and HTTP smoke",
+              result: "success",
+              seconds: 20,
+              installSeconds: 7,
+            },
+            {
+              name: "Backend build and event smoke",
+              result: "success",
+              seconds: 30,
+              installSeconds: 11,
+            },
+          ],
+        },
+        {
+          ...run,
+          verificationSchemaVersion: 2,
+          jobs: [
+            ...common,
+            {
+              name: "Website build and HTTP smoke",
+              result: "success",
+              seconds: 20,
+              installSeconds: 7,
+            },
+          ],
+        },
+      ],
+    },
+  ]);
+  const { byScope } = JSON.parse(JSON.stringify(report));
+  assert.deepEqual(Object.keys(byScope), ["full"]);
+  const full = byScope.full;
+  assert.equal(full.attempts, 2);
+  assert.equal(full.runnerSeconds.medianSeconds, 48);
+  assert.equal(full.frozenInstallRunnerSeconds.medianSeconds, 17.5);
+  const legacyBuild = full.jobs.find(
+    (job) => job.name === "Backend build and event smoke",
+  );
+  assert.deepEqual(legacyBuild.runnerSeconds, {
+    measured: 1,
+    notApplicable: 1,
+    unknown: 0,
+    medianSeconds: 30,
+  });
+  const { 1: v1, 2: v2 } = full.byVerificationSchema;
+  assert.equal(v1.attempts, 1);
+  assert.equal(v1.runnerSeconds.medianSeconds, 63);
+  assert.equal(v1.frozenInstallRunnerSeconds.medianSeconds, 23);
+  assert.equal(v2.attempts, 1);
+  assert.equal(v2.runnerSeconds.medianSeconds, 33);
+  assert.equal(v2.frozenInstallRunnerSeconds.medianSeconds, 12);
+
+  const markdown = formatReview({
+    ...report,
+    pulls: [],
+    cutoff: "2026-12-01T12:00:00Z",
+    blockedCandidates: [],
+    updaterRuns: [],
+    warnings: [],
+  });
+  assert.match(
+    markdown,
+    /\| full \(v1\) \| 1 \| 0 \| unknown \| 63 \(1\) \| 23 \(1\) \|/,
+  );
+  assert.match(
+    markdown,
+    /\| full \(v2\) \| 1 \| 0 \| unknown \| 33 \(1\) \| 12 \(1\) \|/,
+  );
+});
+
 test("first actionable time uses job completion and measures overall setup independently", () => {
   const metric = attemptMetrics(
     [
