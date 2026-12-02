@@ -9,7 +9,7 @@ The root `package.json` defines the single Next.js application and its developme
 | Fumadocs Core, UI and MDX           | 16.19.8, 16.19.8 and 15.6.4 | [Fumadocs MIT](https://github.com/fuma-nama/fumadocs)                                                                                                                    |
 | Tailwind CSS and its PostCSS plugin | 4.3.5                       | [Tailwind MIT](https://github.com/tailwindlabs/tailwindcss)                                                                                                              |
 | shadcn CLI and Base UI              | 4.23.1 and 1.9.0            | [shadcn MIT](https://github.com/shadcn-ui/ui) · [Base UI MIT](https://github.com/mui/base-ui)                                                                            |
-| TypeScript, ESLint and Prettier     | 6.0.3, 9.39.4 and 3.10.1    | [TypeScript Apache-2.0](https://github.com/microsoft/TypeScript) · [ESLint MIT](https://github.com/eslint/eslint) · [Prettier MIT](https://github.com/prettier/prettier) |
+| TypeScript, ESLint and Prettier     | 6.0.3, 9.39.5 and 3.10.1    | [TypeScript Apache-2.0](https://github.com/microsoft/TypeScript) · [ESLint MIT](https://github.com/eslint/eslint) · [Prettier MIT](https://github.com/prettier/prettier) |
 
 The Fumadocs UI dependency aliases `@fumadocs/base-ui` and uses its matching Core peer. The stylesheet imports the shared shadcn theme and Tailwind preset. The root package pins `@types/node` to Node 26 and uses matching React and React DOM versions. Generate Next.js route types before TypeScript checks. Vercel manages patch versions within the supported Node 26 major. [Vercel Node.js versions](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions)
 
