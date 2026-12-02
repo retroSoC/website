@@ -1,6 +1,6 @@
 # Working in retroSoC/website
 
-Keep repository content, code comments, issues, commits and pull requests in English. Use the v4 plan and acceptance criteria for delivery scope. [README](README.md) · [Technical plan](docs/plans/website-v4.en.md) · [Launch acceptance](docs/plans/website-v4.en.md#launch-acceptance)
+Keep engineering documents, code comments, issues, commits and pull requests in English. Public localized content uses its intended language. Use the v4 plan and acceptance criteria for delivery scope. The plan contains outstanding deliveries only: remove accepted tasks and keep their history in the merged PR or tracking issue. [README](README.md) · [Technical plan](docs/plans/website-v4.en.md) · [Launch acceptance](docs/plans/website-v4.en.md#launch-acceptance)
 
 The root Next.js application owns public pages and documentation. Consult its installed Next.js documentation for version-specific APIs. Public MDX lives in `content/docs/en`. Keep hardware claims tied to the revision that supports them.
 
@@ -12,12 +12,14 @@ Record each task in its PR or tracking issue with an owner, authorized actions, 
 
 After opening a PR for an authorized change, follow it through CI and automatically merge it into `main` once the checks pass. Honor an explicit request to leave a PR in draft, hold it, or hand it off for review.
 
+For changes to public pages, account behavior or runtime configuration, also complete the plan's required Preview and applicable browser, content and account acceptance for the current head before merging. Recheck this evidence after any head update. Hold a release-bearing PR with missing or stale release evidence. Engineering-prose-only changes do not require hosted acceptance.
+
 1. Process the PRs opened for the task or assigned for merging in ascending PR number, unless the maintainer specifies an order. Handle the current PR's repairs and merge before advancing to the next.
 2. Read the latest remote `main` and the current PR head. Bring a behind branch up to date. Wait for the GitHub Actions `PR verification` gate and all other required checks to pass for that head tested against that base.
 3. If the current PR has a conflict or failed check, inspect the failure, repair it within scope and obtain a fresh CI result. Keep later PRs queued. If the repair needs a maintainer decision, report the blocking PR and its evidence.
 4. Immediately before merging, recheck the base, head and required results. If either ref moved, repeat step 2. Squash-merge under branch protection with `gh pr merge <number> --squash --match-head-commit <verified-head>`. Confirm GitHub reports the PR merged into `main` before processing the next one.
 
-Use the [local ordered queue](README.md#ordinary-engineering-prs) to inspect, wait for and resume these checks. One coordinating agent owns its write actions. A repair agent works in the current PR's worktree and reports the verified repair SHA.
+Use the [local ordered queue](README.md#ordinary-engineering-prs) to inspect, wait for and resume these checks. The queue validates GitHub checks, not hosted release evidence, and can update a branch head while running. Use its read-only mode for release-bearing PRs, then perform branch synchronization, evidence review and the expected-head merge as separate steps. One coordinating agent owns write actions. A repair agent works in the current PR's worktree and reports the verified repair SHA.
 
 After the batch, fast-forward local `main` and follow the [merged-task cleanup](#finish-a-merged-task) for each completed PR.
 
