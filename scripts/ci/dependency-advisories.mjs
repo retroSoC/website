@@ -9,7 +9,7 @@ import { githubApi, repository } from "./github.mjs";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const workflow = ".github/workflows/dependency-advisories.yml";
-const digestPattern = /^[a-f0-9]{64}$/;
+const digestPattern = /^[a-f0-9]{64}$/i;
 const shaPattern = /^[a-f0-9]{40}$/;
 const severities = ["info", "low", "moderate", "high", "critical"];
 
@@ -151,9 +151,10 @@ function auditLockfile() {
 
 const artifactName = (digest) => "dependency-advisories-" + digest;
 
-export function findAudit(digest, request = githubApi) {
-  if (!digestPattern.test(digest))
-    throw new Error("Expected a full lowercase lockfile SHA-256.");
+export function findAudit(input, request = githubApi) {
+  if (typeof input !== "string" || !digestPattern.test(input))
+    throw new Error("Expected a full lockfile SHA-256.");
+  const digest = input.toLowerCase();
   const result = { lockfileSha256: digest };
   const name = artifactName(digest);
   try {

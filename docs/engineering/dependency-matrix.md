@@ -27,7 +27,7 @@ Dependabot groups routine root dependency changes and pinned GitHub Actions refe
 
 Run the advisory check with `node scripts/ci/dependency-advisories.mjs`. The hosted workflow runs on `main` after changes to the lockfile or audit tooling, each Tuesday at 06:17 UTC, and on manual dispatch. The JSON artifact records the commit, lockfile SHA-256, audit time and result. [Dependency advisories workflow](../../.github/workflows/dependency-advisories.yml)
 
-Run `node scripts/ci/dependency-advisories.mjs --find <lockfile-sha256>` with authenticated GitHub CLI access. `found` links the run and its audit artifact. `missing` means GitHub returned no matching retained artifact. `unknown` means the lookup was unavailable.
+Run `node scripts/ci/dependency-advisories.mjs --find <lockfile-sha256>` with authenticated GitHub CLI access. Use the full SHA-256 from `Get-FileHash`, `sha256sum` or an existing audit. `found` links the run and its audit artifact. `missing` means GitHub returned no matching retained artifact from a completed audit. `unknown` means the lookup was unavailable.
 
 | Result     | Exit | Maintainer action                                                                     |
 | ---------- | ---- | ------------------------------------------------------------------------------------- |

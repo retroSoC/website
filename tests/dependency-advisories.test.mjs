@@ -188,6 +188,10 @@ test("looking up a changed lockfile requires evidence from the main audit workfl
     };
   };
   assert.equal(findAudit(digest, request).status, "found");
+  assert.deepEqual(
+    findAudit(digest.toUpperCase(), request),
+    findAudit(digest, request),
+  );
   assert.match(
     findAudit(digest, request).artifactUrl,
     /runs\/42\/artifacts\/123$/,
