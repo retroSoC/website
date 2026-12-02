@@ -1,10 +1,6 @@
 node_modules
-packages/*/dist
 **/.next
-**/.medusa
 **/.source
 **/next-env.d.ts
 *.tsbuildinfo
 pnpm-lock.yaml
-docs/plans/website-v3.en.md
-docs/engineering/agent-workflow-proposal.md

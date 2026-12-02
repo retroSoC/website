@@ -66,24 +66,17 @@ function pnpm(binary, command, probe = false) {
   return spawnSync(binary, command.split(" "), options);
 }
 
-export function nodeDeclarationErrors(nodeVersion, engine, typePins) {
+export function nodeDeclarationErrors(nodeVersion, engine, types) {
   const major = nodeVersion.split(".")[0];
   const errors = [];
   if (engine !== major + ".x")
     errors.push(
       "Root engines.node must declare " + major + ".x for Node " + nodeVersion,
     );
-  for (const [app, types] of Object.entries(typePins)) {
-    if (!/^\d+\.\d+\.\d+$/.test(types ?? "") || types.split(".")[0] !== major)
-      errors.push(
-        app +
-          " must pin @types/node to a release on major " +
-          major +
-          " (found " +
-          (types ?? "missing") +
-          ")",
-      );
-  }
+  if (!/^\d+\.\d+\.\d+$/.test(types ?? "") || types.split(".")[0] !== major)
+    errors.push(
+      `Root @types/node must pin major ${major} (found ${types ?? "missing"})`,
+    );
   return errors;
 }
 
@@ -91,17 +84,10 @@ function inspectToolchain() {
   const expectedNode = readFileSync(join(root, ".node-version"), "utf8").trim();
   const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
   const expectedPnpm = manifest.packageManager.slice("pnpm@".length);
-  const typePins = {};
-  for (const app of ["storefront", "backend"]) {
-    const pkg = JSON.parse(
-      readFileSync(join(root, "apps", app, "package.json"), "utf8"),
-    );
-    typePins[app] = pkg.devDependencies?.["@types/node"];
-  }
   const declarationErrors = nodeDeclarationErrors(
     expectedNode,
     manifest.engines?.node,
-    typePins,
+    manifest.devDependencies?.["@types/node"],
   );
   for (const error of declarationErrors) console.error(error);
   const binary = pnpmOnPath();
@@ -143,14 +129,14 @@ function main() {
   let docsReplay = false;
   if (values.job !== undefined || scope !== undefined) {
     if (
-      !["quality", "web", "backend"].includes(values.job) ||
-      !scope ||
+      !["quality", "web"].includes(values.job) ||
+      !["docs", "full"].includes(scope) ||
       values.base ||
       values.head ||
       values.plan
     )
       throw new Error(
-        "A CI job requires --job quality|web|backend and --scope docs|web|backend|full",
+        "A CI job requires --job quality|web and --scope docs|full",
       );
   } else {
     const base = values.base ?? "origin/main";
@@ -190,28 +176,15 @@ function main() {
       console.log("  " + pathScope(file) + "  " + JSON.stringify(file));
     if (!changes.paths.length)
       console.log("  Empty diff selects full verification.");
-    else if (scope === "full") {
+    else if (scope === "full")
       console.log(
-        changes.paths.some((file) => pathScope(file) === "full")
-          ? "Full verification includes shared, sensitive and unclassified paths."
-          : "Changes span both storefront and backend.",
+        "Full verification covers website, tooling and other non-prose changes.",
       );
-    }
   }
   const jobs = commandsFor(scope);
-  let commands;
-  if (values.job) {
-    commands = jobs[values.job];
-    if (!commands.length)
-      throw new Error(values.job + " is outside " + scope + " scope");
-  } else {
-    // CI builds the two applications in parallel. A local full run builds the
-    // workspace once, including the shared contracts, before either smoke test.
-    commands =
-      scope === "full" && values.head === undefined
-        ? [...jobs.quality, "build", "smoke:web", "smoke:event"]
-        : Object.values(jobs).flat();
-  }
+  const commands = values.job ? jobs[values.job] : Object.values(jobs).flat();
+  if (!commands.length)
+    throw new Error(values.job + " is outside " + scope + " scope");
   console.log(
     "Scope " + scope + " — " + commands.map((cmd) => "pnpm " + cmd).join(", "),
   );

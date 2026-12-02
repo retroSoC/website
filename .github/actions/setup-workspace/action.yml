@@ -4,9 +4,6 @@ inputs:
   install:
     description: Install workspace dependencies after checking the toolchain.
     default: "true"
-  docs-only:
-    description: Install only the root documentation tooling.
-    default: "false"
 outputs:
   install-seconds:
     description: Elapsed seconds for the frozen install, when attempted.
@@ -24,13 +21,7 @@ runs:
     - id: dependencies
       if: inputs.install == 'true'
       shell: bash
-      env:
-        DOCS_ONLY: ${{ inputs.docs-only }}
       run: |
         SECONDS=0
         trap 'echo "seconds=$SECONDS" >> "$GITHUB_OUTPUT"' EXIT
-        if [[ "$DOCS_ONLY" == "true" ]]; then
-          pnpm --filter retrosoc-website install --frozen-lockfile
-        else
-          pnpm install --frozen-lockfile
-        fi
+        pnpm install --frozen-lockfile

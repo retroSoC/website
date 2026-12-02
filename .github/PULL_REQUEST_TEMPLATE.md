@@ -13,7 +13,7 @@ Use this section as the task card for a self-contained change. Link the tracking
 
 ## Acceptance
 
-State the engineering assertion or applicable v3 IDs and the actual outcome.
+State the engineering assertion or applicable v4 IDs and the actual outcome.
 
 ## Verification commands, results and evidence
 

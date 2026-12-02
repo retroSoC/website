@@ -3,15 +3,17 @@ import { appendFileSync, writeFileSync } from "node:fs";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
 import { commandsFor } from "./check-plan.mjs";
+import {
+  currentVerificationVersion,
+  verificationJobs,
+} from "./verification-record.mjs";
 
 function jobEvidence(scope, results, installSeconds = {}) {
-  const selection = ["docs", "web", "backend", "full"].includes(scope)
-    ? commandsFor(scope)
-    : null;
-  return ["plan", "quality", "web", "backend"].map((job) => {
+  const jobs = verificationJobs(currentVerificationVersion, scope);
+  const selection = jobs && scope !== null ? commandsFor(scope) : null;
+  const rows = jobs ?? verificationJobs(currentVerificationVersion, null);
+  return rows.map(({ job, selected }) => {
     const commands = selection?.[job];
-    const selected =
-      job === "plan" ? true : selection ? commands.length > 0 : null;
     const result = results[job] || "missing";
     let reason = "Always required";
     if (job !== "plan") {
@@ -61,7 +63,7 @@ function positive(value) {
 }
 
 export function verificationEvidence(env, testedSha) {
-  const scope = ["docs", "web", "backend", "full"].includes(env.SCOPE)
+  const scope = verificationJobs(currentVerificationVersion, env.SCOPE)
     ? env.SCOPE
     : null;
   const jobs = jobEvidence(
@@ -70,12 +72,10 @@ export function verificationEvidence(env, testedSha) {
       plan: env.PLAN_RESULT,
       quality: env.QUALITY_RESULT,
       web: env.WEB_RESULT,
-      backend: env.BACKEND_RESULT,
     },
     {
       quality: env.QUALITY_INSTALL_SECONDS,
       web: env.WEB_INSTALL_SECONDS,
-      backend: env.BACKEND_INSTALL_SECONDS,
     },
   );
   const repository = env.GITHUB_REPOSITORY ?? null;
@@ -104,7 +104,7 @@ export function verificationEvidence(env, testedSha) {
     error = failure.message;
   }
   return {
-    schemaVersion: 1,
+    schemaVersion: currentVerificationVersion,
     repository,
     pullRequest,
     baseSha: env.BASE_SHA || null,

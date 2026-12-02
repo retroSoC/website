@@ -1,18 +1,7 @@
-packages:
-  - apps/*
-  - packages/*
+packages: []
 strictPeerDependencies: true
 saveExact: true
-publicHoistPattern:
-  - "*@medusajs/*"
-  - "@tanstack/react-query"
-  - react-i18next
-  - react-router-dom
 allowBuilds:
-  "@swc/core": true
-  "@medusajs/telemetry": false
-  msgpackr-extract: true
-  protobufjs: true
   esbuild: true
   sharp: true
 minimumReleaseAgeExclude:

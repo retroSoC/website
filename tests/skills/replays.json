@@ -31,11 +31,11 @@
     },
     {
       "id": "unrelated-version",
-      "prompt": "What does the fixture catalog's version field represent?",
-      "fixture": "Repository checkout with its catalog schema.",
+      "prompt": "What should I check before choosing a datasheet for my board?",
+      "fixture": "Repository checkout with its English hardware documentation.",
       "skill": null,
       "expect": [
-        "answer from catalog schema",
+        "answer from the hardware documentation",
         "no verification or Git cleanup commands"
       ]
     },

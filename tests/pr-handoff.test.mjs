@@ -155,10 +155,11 @@ test("per-scope runner and install samples exclude partial measurements", () => 
       seconds: 12,
       installSeconds: 5,
     },
-    { name: "Backend build and event smoke", result: "skipped", seconds: 0 },
+    { name: "Website build and HTTP smoke", result: "skipped", seconds: 0 },
   ];
   const run = {
     scope: "docs",
+    verificationSchemaVersion: 2,
     kind: "initial",
     conclusion: "success",
     firstFeedbackSeconds: 16,

@@ -1,7 +1,4 @@
 import { execFileSync } from "node:child_process";
-import { appendFileSync } from "node:fs";
-import process from "node:process";
-import { pathToFileURL } from "node:url";
 
 export function pathsFromDiff(output) {
   if (output === "") return [];
@@ -28,41 +25,13 @@ export function pathScope(path) {
     )
   )
     return "docs";
-  if (
-    /(?:^|\/)(?:package\.json|pnpm-lock\.yaml|package-lock\.json|yarn\.lock|pnpm-workspace\.yaml|tsconfig[^/]*\.json|\.env[^/]*|medusa-config\.ts)$/.test(
-      path,
-    ) ||
-    /(?:^|[/_.-])(?:payments?|checkout|carts?|orders?|refunds?|inventory|stock|auth|sessions?|migrations?|transactions?|env|environment|bindings?|policy|credentials)(?:$|[/_.-])/i.test(
-      path,
-    ) ||
-    [
-      "apps/storefront/src/lib/catalog/server.ts",
-      "apps/storefront/src/lib/catalog/invalidation.mts",
-    ].includes(path)
-  )
-    return "full";
-  if (
-    /^apps\/storefront\/(?:src\/|public\/|components\.json$|postcss\.config\.mjs$)/.test(
-      path,
-    ) ||
-    /^content\/.+\.mdx?$/.test(path)
-  )
-    return "web";
-  if (path.startsWith("apps/backend/src/")) return "backend";
   return "full";
 }
 
 export function classify(paths) {
-  const scopes = new Set(paths.map(pathScope));
-  if (
-    !scopes.size ||
-    scopes.has("full") ||
-    (scopes.has("web") && scopes.has("backend"))
-  )
-    return "full";
-  if (scopes.has("web")) return "web";
-  if (scopes.has("backend")) return "backend";
-  return "docs";
+  return paths.length && paths.every((path) => pathScope(path) === "docs")
+    ? "docs"
+    : "full";
 }
 
 export function changedPaths(cwd, baseRef, headRef) {
@@ -98,19 +67,14 @@ export function changedPaths(cwd, baseRef, headRef) {
 }
 
 export function commandsFor(scope) {
-  if (!["docs", "web", "backend", "full"].includes(scope))
+  if (scope !== "docs" && scope !== "full")
     throw new Error("Unknown verification scope: " + scope);
-  const quality =
-    scope === "docs"
-      ? ["verify:docs"]
-      : ["run doctor --profile=fixture", "verify:fast"];
-  if (scope === "full") quality.push("test:workflow");
   return {
-    quality,
-    web: ["web", "full"].includes(scope) ? ["build:web", "smoke:web"] : [],
-    backend: ["backend", "full"].includes(scope)
-      ? ["build:backend", "smoke:event"]
-      : [],
+    quality:
+      scope === "docs"
+        ? ["verify:docs"]
+        : ["run doctor", "verify:fast", "test:workflow"],
+    web: scope === "full" ? ["build", "smoke:web"] : [],
   };
 }
 
@@ -120,6 +84,8 @@ const docsReplayInputs = new Set([
   ".github/workflows/verify.yml",
   ".node-version",
   "package.json",
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
   "scripts/ci/check-plan.mjs",
   "scripts/ci/skill-replays.mjs",
   "scripts/markdown-links.mjs",
@@ -130,17 +96,4 @@ const docsReplayInputs = new Set([
 
 export function needsDocsReplay(paths) {
   return paths.some((path) => docsReplayInputs.has(path));
-}
-
-if (
-  process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
-) {
-  const { BASE_SHA, HEAD_SHA, GITHUB_OUTPUT } = process.env;
-  if (![BASE_SHA, HEAD_SHA].every((sha) => /^[0-9a-f]{40}$/.test(sha ?? "")))
-    throw new Error("Expected base and head commit SHAs");
-  const { paths } = changedPaths(process.cwd(), BASE_SHA, HEAD_SHA);
-  const scope = classify(paths);
-  console.log(`Selected ${scope} checks for ${paths.length} changed paths.`);
-  appendFileSync(GITHUB_OUTPUT, `scope=${scope}\n`);
 }

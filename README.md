@@ -1,6 +1,6 @@
 # retroSoC website
 
-The official retroSoC website and hardware documentation use Next.js, Fumadocs and a shared shadcn/ui theme. The workspace also builds the Medusa backend. Repository content is in English.
+The official retroSoC website and hardware documentation use one root Next.js application, Fumadocs and a shared shadcn/ui theme. The v4 plan specifies direct purchase links to a separately hosted WooCommerce store and future website accounts through Supabase Auth. Repository content is in English.
 
 ## Start developing
 
@@ -10,29 +10,29 @@ Use the Node version in `.node-version` and the pnpm version in the root `packag
 node scripts/verify-change.mjs --toolchain
 pnpm install --frozen-lockfile
 pnpm run doctor
-pnpm dev:web
+pnpm dev
 ```
 
-Open [the English homepage](http://localhost:3000/en) or [hardware documentation](http://localhost:3000/en/docs). Both work without Docker, database access or cloud credentials. Edit pages in `apps/storefront` and public documentation in `content/docs/en`.
+Edit pages in `src/app` and public documentation in `content/docs/en`. Both public routes run locally without provider credentials. [English homepage](http://localhost:3000/en) · [Hardware documentation](http://localhost:3000/en/docs)
 
-## Preview the fixture catalog
+## Build and deploy
 
-Run `pnpm run doctor --profile=fixture`, then `pnpm run dev --profile=fixture --port=3101`. Open [/en/preview/catalog](http://127.0.0.1:3101/en/preview/catalog) to switch between the US and Singapore test markets. The read-only API accepts `GET /api/catalog?lang=en&market=us`. Normal website mode keeps both entry points closed. See the [fixture development guide](docs/engineering/fixture-development-guide.md) for market examples, parallel worktrees and environment diagnostics.
+Run `pnpm build` to create the production build and `pnpm start` to serve it. In Vercel, select the Next.js framework and the repository root as the Root Directory. Use the repository's Node major and pnpm pin. Account deployment and store setup follow their own release acceptance. [Website technical plan](docs/plans/website-v4.en.md)
 
 ## Verify a change
 
 Run `node scripts/verify-change.mjs --plan` to see the selected scope, reasons and commands. Run `node scripts/verify-change.mjs` to execute them. Both use the merge base with `origin/main` and include committed, staged, unstaged and untracked changes. Use `--base <ref>` for another base. To inspect a committed PR diff, use `--plan --base <base-sha> --head <head-sha>`. An empty diff selects the full suite. After a dependency mismatch, inspect the reported versions and run the frozen install with the matching tools.
 
-| Command            | Result                                                                                                                          |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm run doctor`  | Checks Node, pnpm, the workspace packages and the root lockfile.                                                                |
-| `pnpm verify:docs` | Checks engineering prose formatting, local links and anchors.                                                                   |
-| `pnpm verify:fast` | Builds contracts and checks formatting, lint, types, unit tests, v1 compatibility, repository skills and local links.           |
-| `pnpm build`       | Creates the Next.js production build and the Medusa application under `apps/backend/.medusa/server`.                            |
-| `pnpm smoke:web`   | Starts the built storefront on an available loopback port, checks the redirect, homepage, docs and missing page, then stops it. |
-| `pnpm smoke:event` | Exercises the compiled Medusa event producer and its storefront consumer after the backend build.                               |
+| Command              | Result                                                                                    |
+| -------------------- | ----------------------------------------------------------------------------------------- |
+| `pnpm run doctor`    | Checks Node, pnpm, the single root package and the lockfile.                              |
+| `pnpm verify:docs`   | Checks engineering prose formatting, local links and anchors.                             |
+| `pnpm verify:fast`   | Checks formatting, lint, route types, unit tests, repository skills and local links.      |
+| `pnpm test:workflow` | Exercises Git cleanup in disposable repositories.                                         |
+| `pnpm build`         | Creates the Next.js production build.                                                     |
+| `pnpm smoke:web`     | Checks the language redirect, homepage, docs, assets and 404 responses on the built site. |
 
-Full verification also runs `pnpm test:workflow` to exercise Git cleanup in disposable repositories. GitHub Actions uses the same selector and commands, with separate web and backend runners. The required `PR verification` summary records the PR head, checked-out SHA, job results and selection reasons. An up-to-date PR targeting `main` must pass this check. See the [dependency matrix](docs/engineering/dependency-matrix.md) for pins and validation evidence, and the [verification skill](.agents/skills/verify-website-change/SKILL.md) for handoff. Commerce runtime, identity, transactions and deployment are later milestones.
+GitHub Actions uses the same selector and commands. Engineering prose uses the documentation checks. Full verification covers source checks, the production build and HTTP smoke. The required `PR verification` summary records the PR head, checked-out SHA, job results and selection reasons for the current base. [Dependency matrix](docs/engineering/dependency-matrix.md) · [Verification skill](.agents/skills/verify-website-change/SKILL.md)
 
 After opening a PR, follow the [ordered merge workflow](AGENTS.md#merge-pull-requests-in-order) through CI, any repairs, and branch cleanup.
 
@@ -54,8 +54,7 @@ Rehearse the same decision offline with `node scripts/ci/skill-replays.mjs --ins
 
 ## Project documents
 
-- [Website technical plan v3.0](docs/plans/website-v3.en.md) and [launch acceptance criteria](docs/plans/website-v3.en.md#launch-acceptance)
+- [Website technical plan v4.0](docs/plans/website-v4.en.md) and [launch acceptance criteria](docs/plans/website-v4.en.md#launch-acceptance)
 - [Engineering workflow and handoffs](docs/engineering/agent-workflow.md)
-- [Original engineering proposal](docs/engineering/agent-workflow-proposal.md)
 - [Contributor and agent instructions](AGENTS.md)
 - [Apache License 2.0](LICENSE)

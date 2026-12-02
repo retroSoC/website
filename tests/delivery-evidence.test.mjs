@@ -37,13 +37,12 @@ const env = {
   QUALITY_RESULT: "success",
   QUALITY_INSTALL_SECONDS: "7",
   WEB_RESULT: "skipped",
-  BACKEND_RESULT: "skipped",
   VERIFICATION_FILE: "verification.json",
 };
 
 test("one record supplies the aggregate outcome, Markdown and frozen-install timing", () => {
   const success = verificationEvidence(env, oldHead);
-  assert.equal(success.schemaVersion, 1);
+  assert.equal(success.schemaVersion, 2);
   assert.equal(success.result, "success");
   assert.equal(success.baseSha, base);
   assert.equal(success.headSha, head);
@@ -54,6 +53,10 @@ test("one record supplies the aggregate outcome, Markdown and frozen-install tim
     7,
   );
   assert.equal(success.jobs.find((row) => row.job === "web").selected, false);
+  assert.deepEqual(
+    success.jobs.map((row) => row.job),
+    ["plan", "quality", "web"],
+  );
   for (const term of [
     base,
     head,
@@ -621,7 +624,7 @@ test("first actionable time uses job completion and measures overall setup indep
   const metric = attemptMetrics(
     [
       {
-        name: "Backend build and event smoke",
+        name: "Website build and HTTP smoke",
         conclusion: "failure",
         started_at: "2026-12-01T02:02:00Z",
         completed_at: "2026-12-01T02:03:00Z",

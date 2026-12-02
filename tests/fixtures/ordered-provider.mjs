@@ -50,8 +50,7 @@ const rules = [
 const names = [
   "Select checks",
   "Source checks",
-  "Storefront build and HTTP smoke",
-  "Backend build and event smoke",
+  "Website build and HTTP smoke",
   "PR verification",
 ];
 export function orderedFixture(numbers = [8, 9, 10, 11]) {
@@ -128,11 +127,10 @@ export function orderedFixture(numbers = [8, 9, 10, 11]) {
   const runUrl = (p) =>
     "https://github.com/" + repository + "/actions/runs/" + runId(p);
   function jobs(p) {
-    let results = [
+    const results = [
       "success",
       p.gate === "failure" ? "failure" : "success",
-      ["web", "full"].includes(p.scope) ? "success" : "skipped",
-      ["backend", "full"].includes(p.scope) ? "success" : "skipped",
+      p.scope === "full" ? "success" : "skipped",
       p.gate === "failure" ? "failure" : "success",
     ];
     return names.map((name, i) => ({
@@ -216,7 +214,7 @@ export function orderedFixture(numbers = [8, 9, 10, 11]) {
             app: { id: 15368 },
             check_suite: { id: runId(p) },
             head_sha: p.head,
-            details_url: jobs(p)[4].html_url,
+            details_url: jobs(p).at(-1).html_url,
           },
         ],
       };
@@ -244,7 +242,6 @@ export function orderedFixture(numbers = [8, 9, 10, 11]) {
           PLAN_RESULT: statuses[0],
           QUALITY_RESULT: statuses[1],
           WEB_RESULT: statuses[2],
-          BACKEND_RESULT: statuses[3],
           VERIFICATION_FILE: "verification.json",
         },
         candidate(p.base, p.head),
