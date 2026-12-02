@@ -53,10 +53,25 @@ export function logEvidence(log, number, head, gate) {
 }
 
 export function githubClient({
-  request: api = githubApi,
-  invoke: gh = githubCli,
+  request = githubApi,
+  invoke = githubCli,
   finishTask = finishMergedTask,
 } = {}) {
+  let reads = 0;
+  const api = (path, ...args) => {
+    const method = args.indexOf("--method");
+    if (method === -1 || args[method + 1] === "GET") reads++;
+    return request(path, ...args);
+  };
+  const gh = (...args) => {
+    if (
+      args[0] === "api" ||
+      args[0] === "run" ||
+      (args[0] === "pr" && args[1] === "checks")
+    )
+      reads++;
+    return invoke(...args);
+  };
   const diffs = new Map();
   const verify = createPrVerification({ request: api, invoke: gh });
   let viewer;
@@ -99,8 +114,9 @@ export function githubClient({
     trustedPr(pr, number);
     return pr;
   };
-  function inspect(number) {
-    const pr = pull(number);
+  function inspect(number, confirmed) {
+    const pr = confirmed ?? pull(number);
+    if (confirmed) trustedPr(pr, number);
     const base = pr.merged
       ? api("git/commits/" + pr.merge_commit_sha).parents[0].sha
       : api("git/ref/heads/main").object.sha;
@@ -149,6 +165,11 @@ export function githubClient({
     diff,
     inspect,
     readiness,
+    readCount: () => reads,
+    confirmMerged(number) {
+      const pr = pull(number);
+      return pr.merged ? pr : undefined;
+    },
     groupObservation(item) {
       return groupObservation(item, { api, gh, repo: repository });
     },
@@ -185,6 +206,7 @@ export function githubClient({
         "--match-head-commit",
         item.headSha,
       );
+      return true;
     },
     finish(number) {
       finishTask(String(number), {

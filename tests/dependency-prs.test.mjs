@@ -199,6 +199,7 @@ function provider() {
   ]);
   const writes = [],
     comments = [];
+  let holdMergeVisibility = false;
   const runId = 76,
     jobId = 61,
     attempt = 2;
@@ -376,8 +377,10 @@ function provider() {
       assert.equal(last, head);
       assert.equal(main, parent.get(head));
       writes.push(["merge", head]);
-      merged = true;
-      main = merge;
+      if (!holdMergeVisibility) {
+        merged = true;
+        main = merge;
+      }
       return "";
     }
     throw Error("Unexpected fixture invocation " + args.join(" "));
@@ -420,6 +423,9 @@ function provider() {
     setMerged() {
       merged = true;
       main = merge;
+    },
+    holdMerge() {
+      holdMergeVisibility = true;
     },
     setMode(m) {
       mode = m;
@@ -707,4 +713,66 @@ test("an existing legacy dependency receipt survives a repeated merge handoff", 
     ["cleanup", f.old],
     ["cleanup", f.old],
   ]);
+});
+
+test("the merge confirmation trial skips the fixed wait for a visible merge", async () => {
+  const readCounts = [];
+  for (const confirmImmediately of [false, true]) {
+    const f = provider();
+    const { approval } = await integrate([6], { client: f.client });
+    let clock = 0;
+    const result = await integrate([6], {
+      client: f.client,
+      approval,
+      apply: true,
+      confirmImmediately,
+      log() {},
+      now: () => clock,
+      sleep: async (ms) => {
+        clock += ms;
+      },
+    });
+    const measurement = result.completed[0].confirmation;
+    assert.equal(
+      measurement.strategy,
+      confirmImmediately ? "immediate" : "poll",
+    );
+    assert.equal(
+      measurement.processingToConfirmedMs,
+      confirmImmediately ? 0 : 10000,
+    );
+    assert.ok(measurement.githubReadCommands > 0);
+    readCounts.push(measurement.githubReadCommands);
+    assert.equal(f.writes.filter(([op]) => op === "merge").length, 1);
+  }
+  assert.equal(readCounts[1], readCounts[0]);
+});
+
+test("delayed merge visibility enters the previous polling loop and resumes after a timeout", async () => {
+  const f = provider();
+  const { approval } = await integrate([6], { client: f.client });
+  f.holdMerge();
+  let clock = 0;
+  const options = {
+    client: f.client,
+    approval,
+    apply: true,
+    confirmImmediately: true,
+    log() {},
+    now: () => clock,
+    sleep: async (ms) => {
+      clock += ms;
+    },
+  };
+  await assert.rejects(
+    integrate([6], { ...options, timeout: 12 }),
+    /Timed out/,
+  );
+  assert.equal(clock, 12000);
+  assert.equal(f.writes.filter(([op]) => op === "merge").length, 1);
+  f.setMerged();
+  const result = await integrate([6], options);
+  assert.equal(result.completed[0].mergeSha, f.merge);
+  assert.equal(result.completed[0].confirmation, null);
+  assert.equal(f.writes.filter(([op]) => op === "merge").length, 1);
 });

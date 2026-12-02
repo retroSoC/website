@@ -52,6 +52,8 @@ From a checkout with frozen dependencies, use `node scripts/dependency-prs.mjs <
 
 The authorized queue records each dependency PR's admission time in a GitHub comment. After its merge and cleanup are confirmed, the queue updates that comment with the final head, squash commit and verification evidence. Standalone and mixed batches use the same receipt. Resume with the original approval to recover the recorded timestamps after interruptions.
 
+Use the standalone runner with `--confirm-merge-immediately` to trial a single confirmation probe after GitHub accepts the squash. The runner falls back to polling while GitHub publishes the merge. Keep the JSON result from each natural merge. [Queue timing review](docs/engineering/agent-workflow.md#ten-pr-workflow-review)
+
 Rehearse the same decision offline with `node scripts/ci/skill-replays.mjs --inspect stale-green`. The [skill replay guide](docs/engineering/agent-workflow.md#replaying-skill-changes) describes named-test verification and fresh-session comparisons.
 
 ## Project documents
