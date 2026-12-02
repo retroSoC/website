@@ -1,5 +1,10 @@
 import { verificationJobs } from "./verification-record.mjs";
-import { readRecordedReceipt, receiptMarker } from "./pr-receipt.mjs";
+import {
+  legacyDependencyHeading,
+  readLegacyDependencyReceipt,
+  readRecordedReceipt,
+  receiptMarker,
+} from "./pr-receipt.mjs";
 // Pure reductions used by the read-only workflow review.
 export { aggregateLog } from "./verification-record.mjs";
 
@@ -120,31 +125,39 @@ export function handoff(pr, timeline) {
   const merger =
     events.find((e) => e.event === "merged")?.actor?.login ??
     pr.merged_by?.login;
-  const comments = events.filter(
-    (e) =>
-      e.event === "commented" &&
-      ((e.user?.login === merger && Boolean(merger)) ||
-        ["OWNER", "MEMBER", "COLLABORATOR"].includes(e.author_association)) &&
-      e.body?.split(/\r?\n/, 1)[0] === receiptMarker,
-  );
+  const dependency = pr.user?.login === "dependabot[bot]";
+  const headings = [receiptMarker];
+  if (dependency) headings.push(legacyDependencyHeading);
+  const comments = events.filter((event) => {
+    const trusted =
+      (merger && event.user?.login === merger) ||
+      ["OWNER", "MEMBER", "COLLABORATOR"].includes(event.author_association);
+    return (
+      event.event === "commented" &&
+      trusted &&
+      headings.includes(event.body?.split(/\r?\n/, 1)[0])
+    );
+  });
   let receipt = null;
+  let receiptTime = null;
   let missingReceipt = null;
   if (comments.length === 1) {
     try {
-      receipt = readRecordedReceipt(
-        comments[0],
-        pr.base?.repo?.full_name,
-        pr.number,
-      );
+      const comment = comments[0];
+      const legacy = readLegacyDependencyReceipt(comment, pr.number);
+      receipt =
+        legacy ??
+        readRecordedReceipt(comment, pr.base?.repo?.full_name, pr.number);
       if (
-        receipt?.mergeSha &&
-        (receipt.mergeSha !== pr.merge_commit_sha ||
-          receipt.headSha !== pr.head?.sha)
-      ) {
-        receipt = null;
+        (receipt?.kind === "dependency" && !dependency) ||
+        (receipt?.mergeSha &&
+          (receipt.mergeSha !== pr.merge_commit_sha ||
+            receipt.headSha !== pr.head?.sha))
+      )
         throw new Error("Handoff does not match the confirmed merge");
-      }
+      receiptTime = legacy ? comment.created_at : comment.updated_at;
     } catch {
+      receipt = null;
       missingReceipt = "invalid-receipt";
     }
   } else if (comments.length > 1) missingReceipt = "ambiguous-receipt";
@@ -203,6 +216,7 @@ export function handoff(pr, timeline) {
   const count = /^(0|[1-9]\d*)$/.test(rawCount) ? Number(rawCount) : NaN;
   const drillLine = field(body, "Gate drill attempts");
   return {
+    handoffKind: dependency ? "dependency" : "engineering",
     readyAt: ready ?? UNKNOWN,
     maintainerWaitSeconds: ready
       ? elapsed(ready, decisions.sort()[0])
@@ -216,7 +230,7 @@ export function handoff(pr, timeline) {
         ? NA
         : UNKNOWN,
     mergeReceiptSeconds: receipt?.mergeSha
-      ? elapsed(pr.merged_at, comments[0].updated_at)
+      ? elapsed(pr.merged_at, receiptTime)
       : manual
         ? NA
         : UNKNOWN,
@@ -376,6 +390,14 @@ function sampleCounts(values) {
   };
 }
 
+function handoffSamples(pulls) {
+  return {
+    manualWait: sampleCounts(pulls.map((pr) => pr.maintainerWaitSeconds)),
+    queueToMerge: sampleCounts(pulls.map((pr) => pr.queueToMergeSeconds)),
+    mergeReceipt: sampleCounts(pulls.map((pr) => pr.mergeReceiptSeconds)),
+  };
+}
+
 function jobTimings(samples, runnerNames, installNames) {
   return runnerNames.map((name) => {
     const runnerSamples = samples.map(({ run, runners }) =>
@@ -471,11 +493,13 @@ export function reviewTotals(pulls) {
   }
   return {
     coverage,
-    handoffSamples: {
-      manualWait: sampleCounts(pulls.map((pr) => pr.maintainerWaitSeconds)),
-      queueToMerge: sampleCounts(pulls.map((pr) => pr.queueToMergeSeconds)),
-      mergeReceipt: sampleCounts(pulls.map((pr) => pr.mergeReceiptSeconds)),
-    },
+    handoffSamples: handoffSamples(pulls),
+    handoffSamplesByKind: Object.fromEntries(
+      Array.from(
+        Map.groupBy(pulls, (pr) => pr.handoffKind ?? "engineering"),
+        ([kind, rows]) => [kind, handoffSamples(rows)],
+      ),
+    ),
     uncertainAttempts: all.length - attempts.length,
     mergedPullRequests: pulls.length,
     successfulHeadShas: new Set(

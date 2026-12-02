@@ -463,21 +463,28 @@ export function formatReview(report) {
         `| ${scope} | ${job.name} | ${seconds(job.runnerSeconds)} | ${seconds(job.frozenInstallRunnerSeconds)} |`,
       );
   }
-  for (const [label, row] of Object.entries(report.handoffSamples)) {
-    lines.push(
-      "",
-      label +
-        " — " +
-        row.measured +
-        " measured, " +
-        row.notApplicable +
-        " not applicable, " +
-        row.unknown +
-        " unknown." +
-        (Number.isFinite(row.medianSeconds)
+  const formatSamples = (samples, showMedian) => {
+    for (const [label, row] of Object.entries(samples)) {
+      const median =
+        showMedian && Number.isFinite(row.medianSeconds)
           ? ` Median ${row.medianSeconds} s.`
-          : ""),
-    );
+          : "";
+      lines.push(
+        "",
+        `${label} — ${row.measured} measured, ${row.notApplicable} not applicable, ${row.unknown} unknown.${median}`,
+      );
+    }
+  };
+  const handoffKinds = Object.entries(report.handoffSamplesByKind ?? {});
+  formatSamples(report.handoffSamples, handoffKinds.length < 2);
+  if (handoffKinds.length > 1) {
+    for (const [kind, samples] of handoffKinds) {
+      lines.push(
+        "",
+        `### ${kind === "dependency" ? "Dependency" : "Engineering"} PR handoffs`,
+      );
+      formatSamples(samples, true);
+    }
   }
   for (const pr of report.pulls) {
     const reasons = [pr.missingHandoffReason, pr.missingQueueReason].filter(
