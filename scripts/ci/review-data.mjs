@@ -1,5 +1,4 @@
-import { commandsFor } from "./check-plan.mjs";
-import { jobNames } from "./verification-record.mjs";
+import { verificationJobs } from "./verification-record.mjs";
 import { readRecordedReceipt, receiptMarker } from "./pr-receipt.mjs";
 // Pure reductions used by the read-only workflow review.
 export { aggregateLog } from "./verification-record.mjs";
@@ -352,41 +351,18 @@ function median(values) {
     : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
-function selectedJobs(scope) {
-  if (!["docs", "web", "backend", "full"].includes(scope)) return [];
-  return Object.entries(commandsFor(scope))
-    .filter(([, commands]) => commands.length)
-    .map(([key]) => jobNames[key]);
-}
-
-function secondsSum(jobs, scope, field) {
-  const selected = selectedJobs(scope);
-  if (!selected.length || !Array.isArray(jobs) || !jobs.length) return UNKNOWN;
-  const expected =
-    field === "seconds"
-      ? [jobNames.plan, ...selected, "PR verification"]
-      : selected;
+function secondsSum(jobs, names, field) {
+  if (!names.length || !Array.isArray(jobs)) return UNKNOWN;
+  const samples = names.map((name) =>
+    jobs.filter((job) => job.name === name && job.result !== "skipped"),
+  );
   if (
-    !expected.every(
-      (name) =>
-        jobs.filter((job) => job.name === name && job.result !== "skipped")
-          .length === 1,
+    samples.some(
+      (rows) => rows.length !== 1 || !Number.isFinite(rows[0][field]),
     )
   )
     return UNKNOWN;
-  const relevant = jobs.filter(
-    (job) =>
-      job.result !== "skipped" &&
-      (field !== "installSeconds" ||
-        [
-          "Source checks",
-          "Storefront build and HTTP smoke",
-          "Backend build and event smoke",
-        ].includes(job.name)),
-  );
-  if (!relevant.length || !relevant.every((job) => Number.isFinite(job[field])))
-    return UNKNOWN;
-  return relevant.reduce((sum, job) => sum + job[field], 0);
+  return samples.reduce((sum, [job]) => sum + job[field], 0);
 }
 
 function sampleCounts(values) {
@@ -400,23 +376,68 @@ function sampleCounts(values) {
   };
 }
 
-function jobTimings(runs, scope) {
-  const selected = selectedJobs(scope);
-  if (!selected.length) return [];
-  return [jobNames.plan, ...selected, "PR verification"].map((name) => {
-    const jobs = runs.map((run) =>
-      Array.isArray(run.jobs)
-        ? run.jobs.find((job) => job.name === name && job.result !== "skipped")
-        : undefined,
+function jobTimings(samples, runnerNames, installNames) {
+  return runnerNames.map((name) => {
+    const runnerSamples = samples.map(({ run, runners }) =>
+      runners.includes(name) ? secondsSum(run.jobs, [name], "seconds") : NA,
     );
     return {
       name,
-      runnerSeconds: sampleCounts(jobs.map((job) => job?.seconds)),
-      frozenInstallRunnerSeconds: selected.includes(name)
-        ? sampleCounts(jobs.map((job) => job?.installSeconds))
+      runnerSeconds: sampleCounts(runnerSamples),
+      frozenInstallRunnerSeconds: installNames.includes(name)
+        ? sampleCounts(
+            samples.map(({ run, installs }) =>
+              installs.includes(name)
+                ? secondsSum(run.jobs, [name], "installSeconds")
+                : NA,
+            ),
+          )
         : null,
     };
   });
+}
+
+function scopeTimings(scope, byVersion) {
+  const profiles = Array.from(byVersion, ([version, runs]) => {
+    const selected = (verificationJobs(version, scope) ?? []).filter(
+      (row) => row.selected,
+    );
+    const runners = selected.length
+      ? [...selected.map((row) => row.name), "PR verification"]
+      : [];
+    const installs = selected
+      .filter((row) => row.job !== "plan")
+      .map((row) => row.name);
+    return { runs, runners, installs };
+  });
+  const samples = profiles.flatMap(({ runs, runners, installs }) =>
+    runs
+      .filter((run) => run.kind !== "gate-drill")
+      .map((run) => ({ run, runners, installs })),
+  );
+  const feedback = samples
+    .map(({ run }) => run.firstFeedbackSeconds)
+    .filter(Number.isFinite);
+  const runnerNames = [...new Set(profiles.flatMap(({ runners }) => runners))];
+  const installNames = [
+    ...new Set(profiles.flatMap(({ installs }) => installs)),
+  ];
+  return {
+    attempts: samples.length,
+    measuredFeedback: feedback.length,
+    medianFirstFeedbackSeconds: median(feedback),
+    runnerSeconds: sampleCounts(
+      samples.map(({ run, runners }) =>
+        secondsSum(run.jobs, runners, "seconds"),
+      ),
+    ),
+    frozenInstallRunnerSeconds: sampleCounts(
+      samples.map(({ run, installs }) =>
+        secondsSum(run.jobs, installs, "installSeconds"),
+      ),
+    ),
+    jobs: jobTimings(samples, runnerNames, installNames),
+  };
 }
 
 export function reviewTotals(pulls) {
@@ -433,25 +454,20 @@ export function reviewTotals(pulls) {
         : "complete",
   };
   const byScope = {};
-  for (const scope of new Set(attempts.map((run) => run.scope))) {
-    const measured = attempts.filter(
-      (run) => run.scope === scope && run.kind !== "gate-drill",
+  for (const [scope, runs] of Map.groupBy(attempts, (run) => run.scope)) {
+    const byVersion = Map.groupBy(
+      runs,
+      (run) => run.verificationSchemaVersion ?? 1,
     );
-    const feedback = measured
-      .map((run) => run.firstFeedbackSeconds)
-      .filter(Number.isFinite);
-    byScope[scope] = {
-      attempts: measured.length,
-      measuredFeedback: feedback.length,
-      medianFirstFeedbackSeconds: median(feedback),
-      runnerSeconds: sampleCounts(
-        measured.map((run) => secondsSum(run.jobs, scope, "seconds")),
-      ),
-      frozenInstallRunnerSeconds: sampleCounts(
-        measured.map((run) => secondsSum(run.jobs, scope, "installSeconds")),
-      ),
-      jobs: jobTimings(measured, scope),
-    };
+    const totals = scopeTimings(scope, byVersion);
+    if (byVersion.size > 1)
+      totals.byVerificationSchema = Object.fromEntries(
+        Array.from(byVersion, (entry) => [
+          entry[0],
+          scopeTimings(scope, [entry]),
+        ]),
+      );
+    byScope[scope] = totals;
   }
   return {
     coverage,

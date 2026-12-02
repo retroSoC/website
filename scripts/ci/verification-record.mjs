@@ -1,21 +1,62 @@
 import { Buffer } from "node:buffer";
-import { commandsFor } from "./check-plan.mjs";
 
 const sha = /^[a-f0-9]{40}$/;
-const scopes = ["docs", "web", "backend", "full"];
-export const jobNames = {
+export const currentVerificationVersion = 2;
+const commonJobs = {
   plan: "Select checks",
   quality: "Source checks",
-  web: "Storefront build and HTTP smoke",
-  backend: "Backend build and event smoke",
 };
-const jobKeys = Object.keys(jobNames);
+// The v1 policy describes published evidence from the previous workspace.
+const profiles = new Map([
+  [
+    1,
+    {
+      names: {
+        ...commonJobs,
+        web: "Storefront build and HTTP smoke",
+        backend: "Backend build and event smoke",
+      },
+      scopes: {
+        docs: [],
+        web: ["web"],
+        backend: ["backend"],
+        full: ["web", "backend"],
+      },
+    },
+  ],
+  [
+    currentVerificationVersion,
+    {
+      names: { ...commonJobs, web: "Website build and HTTP smoke" },
+      scopes: { docs: [], full: ["web"] },
+    },
+  ],
+]);
 const marker = "VERIFICATION_JSON ";
+
+export function verificationJobs(version, scope) {
+  const profile = profiles.get(version);
+  if (!profile) return null;
+  const builds =
+    typeof scope === "string" && Object.hasOwn(profile.scopes, scope)
+      ? profile.scopes[scope]
+      : null;
+  if (scope !== null && !builds) return null;
+  return Object.entries(profile.names).map(([job, name]) => ({
+    job,
+    name,
+    selected:
+      job === "plan"
+        ? true
+        : builds && (job === "quality" || builds.includes(job)),
+  }));
+}
 
 function recordForRun(data, identity) {
   const { repository, pullRequest, headSha, runId, attempt } = identity;
+  const jobs = verificationJobs(data?.schemaVersion, data?.scope);
   if (
-    data?.schemaVersion !== 1 ||
+    !jobs ||
     ![pullRequest, runId, attempt].every(
       (v) => Number.isSafeInteger(v) && v > 0,
     ) ||
@@ -30,7 +71,6 @@ function recordForRun(data, identity) {
     ![headSha, data.baseSha, data.testedSha].every(
       (v) => typeof v === "string" && sha.test(v),
     ) ||
-    !(data.scope === null || scopes.includes(data.scope)) ||
     !["success", "failure"].includes(data.result)
   )
     throw new Error(
@@ -38,11 +78,11 @@ function recordForRun(data, identity) {
     );
   if (
     !Array.isArray(data.jobs) ||
-    data.jobs.length !== jobKeys.length ||
-    new Set(data.jobs.map((row) => row?.job)).size !== jobKeys.length ||
+    data.jobs.length !== jobs.length ||
+    new Set(data.jobs.map((row) => row?.job)).size !== jobs.length ||
     !data.jobs.every(
       (row) =>
-        jobKeys.includes(row?.job) &&
+        jobs.some(({ job }) => job === row?.job) &&
         [true, false, null].includes(row.selected) &&
         ["success", "failure", "cancelled", "skipped", "missing"].includes(
           row.result,
@@ -89,7 +129,7 @@ export function parseVerificationLog(log, identity) {
       value = field[2];
     if (value === "unknown" || value === "unavailable") continue;
     if (
-      (key === "scope" ? !scopes.includes(value) : !sha.test(value)) ||
+      (key === "scope" ? !verificationJobs(1, value) : !sha.test(value)) ||
       (legacy[key] !== null && legacy[key] !== value)
     )
       throw new Error("Invalid or conflicting historical verification fields.");
@@ -115,15 +155,15 @@ export function successProof(record, identity, requiredScope) {
   const data = recordForRun(record, identity);
   if (
     data.result !== "success" ||
-    !scopes.includes(data.scope) ||
+    data.scope === null ||
     (requiredScope && data.scope !== requiredScope)
   )
     throw new Error(
       "Verification evidence did not pass the required selection.",
     );
-  const jobs = commandsFor(data.scope);
+  const jobs = verificationJobs(data.schemaVersion, data.scope);
   for (const row of data.jobs) {
-    const selected = row.job === "plan" || jobs[row.job].length > 0;
+    const { selected } = jobs.find(({ job }) => job === row.job);
     if (
       selected !== row.selected ||
       row.result !== (selected ? "success" : "skipped")
