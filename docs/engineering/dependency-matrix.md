@@ -12,7 +12,7 @@ The root [package.json](../../package.json) owns the Node range, pnpm pin and di
 | Supabase Auth and SSR               | [Supabase JS MIT](https://github.com/supabase/supabase-js) · [Supabase SSR MIT](https://github.com/supabase/ssr)                                                         |
 | TypeScript, ESLint and Prettier     | [TypeScript Apache-2.0](https://github.com/microsoft/TypeScript) · [ESLint MIT](https://github.com/eslint/eslint) · [Prettier MIT](https://github.com/prettier/prettier) |
 
-The Fumadocs UI dependency aliases `@fumadocs/base-ui` and uses its matching Core peer. The stylesheet imports the shared shadcn theme and Tailwind preset. Keep `@types/node` within the pinned Node major and use matching React and React DOM versions. Generate Next.js route types before TypeScript checks. Vercel manages patch versions within the configured Node major. [Vercel Node.js versions](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions)
+The Fumadocs UI dependency aliases `@fumadocs/base-ui` and uses its matching Core peer. The landing page stylesheet imports Tailwind CSS. Keep `@types/node` within the pinned Node major and use matching React and React DOM versions. Generate Next.js route types before TypeScript checks. Vercel manages patch versions within the configured Node major. [Vercel Node.js versions](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions)
 
 Run `node scripts/verify-change.mjs --toolchain` before installation and `pnpm run doctor` after installation. Strict peer checks and the release-age policy are configured in `pnpm-workspace.yaml`. The existing exceptions are pinned to the matching Fumadocs releases. The build allowlist covers esbuild and sharp.
 
@@ -42,9 +42,9 @@ The v4 cutover audit recorded `clear` for the #37 lockfile. Use its evidence for
 
 Verify a root dependency change with a frozen install, doctor, full source and Git workflow checks, a production website build and HTTP smoke. Record the tested revision and results with the dependency change. [Runnable checks](../../README.md#verify-a-change)
 
-## Vendored Accordion notice
+## shadcn/ui notice
 
-The generated shadcn/ui component carries the upstream license below.
+The upstream shadcn/ui license is reproduced below.
 
 ```text
 MIT License

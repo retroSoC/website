@@ -16,11 +16,11 @@ Use the [task card format](https://github.com/retroSoC/website/blob/main/docs/en
 
 ## Acceptance
 
-State the engineering assertion or applicable [website acceptance IDs](https://github.com/retroSoC/website/blob/main/docs/plans/website-v4.en.md#launch-acceptance), the observable pass condition and the actual outcome.
+State the expected behavior, the observable pass condition and the actual outcome.
 
 ## Verification commands, results and evidence
 
-Record each local command, toolchain profile, scope, tested revision, working-tree changes covered and result. Link the Actions run summary with its tested checkout. For applicable browser journeys, hosted deployments, accounts or purchases, link each observed result with its revision and environment.
+Record each local command, toolchain profile, scope, tested revision, working-tree changes covered and result. Link the Actions run summary with its tested checkout. Link applicable browser and hosted deployment results with the revision and environment tested.
 
 ## Remaining work and recovery impact
 

@@ -13,7 +13,7 @@ test("the full docs replay is selected for its verification inputs", () => {
     needsDocsReplay(["README.md", "docs/engineering/guide.md"]),
     false,
   );
-  assert.equal(needsDocsReplay(["src/app/[lang]/page.tsx"]), false);
+  assert.equal(needsDocsReplay(["src/app/en/page.tsx"]), false);
   for (const path of [
     ".agents/skills/verify-website-change/SKILL.md",
     "scripts/verify-change.mjs",
@@ -42,9 +42,9 @@ test("merge-base changes choose the necessary checks", () => {
       "docs",
     ],
     [["content/docs/en/index.mdx"], "full"],
-    [["src/app/[lang]/page.tsx", "README.md"], "full"],
+    [["src/app/en/page.tsx", "README.md"], "full"],
     [["src/app/globals.css"], "full"],
-    [["public/images/wafer.webp"], "full"],
+    [["public/favicon.ico"], "full"],
     [["pnpm-lock.yaml"], "full"],
     [["pnpm-workspace.yaml"], "full"],
     [["next.config.mjs"], "full"],
