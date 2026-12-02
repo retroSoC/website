@@ -1,21 +1,18 @@
-import { sitePolicy } from "./src/lib/site.ts";
-import { createMDX } from "fumadocs-mdx/next";
+import { indexableOrigin } from "./src/lib/site.ts";
 
-export default createMDX()({
+export default {
   agentRules: false,
   devIndicators: false,
   async headers() {
-    const { production, origin } = sitePolicy();
-    return production && origin
-      ? []
-      : [
-          {
-            source: "/:path*",
-            headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
-          },
-        ];
+    if (indexableOrigin()) return [];
+    return [
+      {
+        source: "/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      },
+    ];
   },
   async redirects() {
     return [{ source: "/", destination: "/en", permanent: false }];
   },
-});
+};

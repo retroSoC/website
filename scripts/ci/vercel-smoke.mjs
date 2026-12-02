@@ -104,7 +104,7 @@ export async function smokeDeployment(
     await verifyWeb(evidence.origin, {
       request,
       checks: evidence.checks,
-      includeFakeData: !productionOrigin,
+      productionOrigin: productionOrigin ? evidence.origin : undefined,
       headers:
         !productionOrigin && bypassSecret
           ? { "x-vercel-protection-bypass": bypassSecret }

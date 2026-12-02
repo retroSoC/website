@@ -9,9 +9,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { smokeDeployment } from "./ci/vercel-smoke.mjs";
-import { startReviewAuth } from "../tests/fixtures/review-auth.mjs";
-import { verifyAccountJourney } from "../tests/fixtures/account-journey.mjs";
-import { authConfig } from "../src/lib/auth/config.ts";
+import { indexableOrigin } from "../src/lib/site.ts";
 import { verifyWeb } from "./ci/web-smoke.mjs";
 
 const { values } = parseArgs({
@@ -46,10 +44,9 @@ if (Object.keys(values).length) {
   process.exitCode = evidence.status === "passed" ? 0 : 1;
 } else {
   await smokeLocal();
-  await smokeLocal(true);
 }
 
-async function smokeLocal(accounts = false) {
+async function smokeLocal() {
   const host = "127.0.0.1";
   const root = fileURLToPath(new URL("../", import.meta.url));
   const require = createRequire(import.meta.url);
@@ -60,17 +57,6 @@ async function smokeLocal(accounts = false) {
   await new Promise((done) => reservation.close(done));
 
   const origin = `http://${host}:${port}`;
-  const provider = accounts ? await startReviewAuth(origin) : undefined;
-  const env = { ...process.env };
-  if (provider) {
-    delete env.VERCEL_ENV;
-    Object.assign(env, {
-      WEBSITE_ENV: "test",
-      AUTH_SITE_ORIGIN: origin,
-      SUPABASE_URL: provider.url,
-      SUPABASE_PUBLISHABLE_KEY: provider.key,
-    });
-  }
   const server = spawn(
     process.execPath,
     [
@@ -81,7 +67,7 @@ async function smokeLocal(accounts = false) {
       "-p",
       String(port),
     ],
-    { cwd: root, stdio: "inherit", windowsHide: true, env },
+    { cwd: root, stdio: "inherit", windowsHide: true },
   );
   const exited = once(server, "exit");
   const get = (path) =>
@@ -108,29 +94,19 @@ async function smokeLocal(accounts = false) {
       }
     }
 
-    if (provider) {
-      await verifyAccountJourney(origin, provider);
-      console.log(
-        "Account registration, mail, recovery, refresh, two-session isolation and provider failure checks passed against the local fixture.",
-      );
-      return;
-    }
-    if (!authConfig({ ...env, NODE_ENV: "production" })) {
-      const account = await get("/en/account");
-      assert.equal(account.status, 404);
-      assert.match(account.headers.get("cache-control") ?? "", /no-store/);
-      const home = await get("/en");
-      assert.doesNotMatch(await home.text(), /href="\/en\/account"/);
-    }
-    const stage = process.env.VERCEL_ENV ?? process.env.WEBSITE_ENV;
+    const nextRequire = createRequire(require.resolve("next/package.json"));
+    const { loadEnvConfig } = nextRequire("@next/env");
+    const { combinedEnv } = loadEnvConfig(root);
     await verifyWeb(origin, {
-      includeFakeData: ["development", "preview", "test"].includes(stage),
+      productionOrigin: indexableOrigin({
+        ...combinedEnv,
+        NODE_ENV: "production",
+      }),
     });
     console.log(
-      "Website catalogue, documentation, search, assets, sitemap and 404 checks passed.",
+      "Landing page, indexing, favicon and retired route checks passed.",
     );
   } finally {
-    if (provider) await provider.close();
     if (server.exitCode === null && server.signalCode === null) {
       server.kill();
       const timeout = setTimeout(() => server.kill("SIGKILL"), 5000);

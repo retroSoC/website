@@ -1,6 +1,6 @@
 # Engineering workflow
 
-Use the [agent instructions](../../AGENTS.md) to scope a change, the [README](../../README.md#verify-a-change) to run repository checks and the [remaining plan](../plans/website-v4.en.md#launch-acceptance) to identify release acceptance.
+Use the [agent instructions](../../AGENTS.md) to scope a change, the [README](../../README.md#verify-a-change) to run repository checks and the task card to identify release acceptance.
 
 ## Task cards and handoffs
 
@@ -12,8 +12,6 @@ Before assigning parallel work, save the current PR or issue bodies as local Mar
 
 Keep one current head SHA in the PR task card and update it after a repair. Label each local and hosted result with the revision it actually tested. Local results also name the scope and any included worktree changes. Record the next check, owner and recovery action for pending work. Once a PR exists, link it from the issue as the handoff source.
 
-For example, if the only open account check is a production recovery email, the release owner tracks the expected callback and evidence in the linked issue. Narrow the [remaining delivery](../plans/website-v4.en.md) to that check. The implementation PR retains the results already accepted.
-
 Run `node scripts/verify-change.mjs --plan` on the current diff. Use the docs scope for engineering prose and the full scope for site, tooling and dependency changes. Record the head and check results for each repair. [Verification skill](../../.agents/skills/verify-website-change/SKILL.md)
 
 Leave the ready time unknown when opening the PR. An actual manual handoff uses the GitHub ready-for-review transition or `node scripts/pr-handoff.mjs <pr> --apply` to record the server time. Omit `--apply` to preview. Record observed clarifications and deliberate gate drills in the PR fields. For a maintainer decision made outside the PR, record `Maintainer decision (UTC): YYYY-MM-DDTHH:MM:SSZ` with its source link.
@@ -23,7 +21,7 @@ Leave the ready time unknown when opening the PR. An actual manual handoff uses 
 One coordinator owns write actions for an authorized batch. Use `node scripts/ordered-prs.mjs <pr...>` from a trusted checkout of the same clone for read-only inspection. Process the named PRs in ascending number, or use `--as-given` for an order specified by the maintainer. Honor an explicit draft, hold or review handoff. Finish the current PR's repair and confirm its merge into `main` before advancing.
 
 - **Ordinary engineering PRs.** Run the authorized batch with `--apply`. The queue reads remote `main` and the PR head, synchronizes a behind branch using its expected old head, checks the resulting merge tree, and verifies the required checks for that revision. It records one server-timed receipt per engineering PR and checkpoints the frozen batch, registered heads and next action in `retrosoc/ordered-prs.json` under the Git common directory.
-- **Public pages, account behavior or runtime configuration.** Use the queue in read-only mode. Synchronize the branch separately. Obtain the current base/head CI results, matching Preview smoke and applicable browser, content and account acceptance before merging. The queue checks GitHub results and its apply mode can change the head. Hold the PR if release evidence is missing or stale. Refresh the evidence after a head update. [Hosted smoke and rollback](#hosted-smoke-and-rollback)
+- **Public pages or runtime configuration.** Use the queue in read-only mode. Synchronize the branch separately. Obtain the current base/head CI results, matching Preview smoke and applicable browser and content acceptance before merging. The queue checks GitHub results and its apply mode can change the head. Hold the PR if release evidence is missing or stale. Refresh the evidence after a head update. [Hosted smoke and rollback](#hosted-smoke-and-rollback)
 - **Repairs and interruption.** Inspect the first failed check or conflict in the current PR's worktree. Repair within its scope, run the selected verification and obtain fresh CI. After inspecting and pushing an engineering repair, resume the automatic batch with `--apply --accept-head <full-repair-sha>`. Keep later PRs queued. Escalate a wider change with its evidence. Each invocation has a `--timeout <seconds>` (default 600). Preserve the checkpoint and repeat the same batch to reconcile an interrupted operation.
 
 Immediately before a squash, recheck remote `main`, the PR head, `PR verification` and all other required checks against the current base. Repeat synchronization and verification if either ref moves. The automatic queue binds its protected merge to the verified head. On the release-bearing path the coordinator reviews the external evidence and runs `gh pr merge <number> --squash --match-head-commit <verified-head>`. Confirm GitHub reports the PR merged into `main`. After the batch, fast-forward local `main` and verify cleanup for each completed PR.
@@ -74,7 +72,7 @@ For the dependency confirmation trial, compare at least five comparable natural 
 
 ## Hosted smoke and rollback
 
-The release owner confirms the real Vercel project settings, production hostname and deployment policy against the [environment agreements](../architecture.md#application-and-environments). Use the Next.js framework and repository root, and confirm the selected Node major and pinned pnpm in the build log. Record actual origins and non-secret provider project references with the release task.
+The release owner confirms the real Vercel project settings, production hostname and deployment policy against the [application and environment settings](../architecture.md#application-and-environments). Use the Next.js framework and repository root, and confirm the selected Node major and pinned pnpm in the build log. Record the actual origins with the release task.
 
 Before merging a release-bearing PR, verify the Preview deployment for its full head SHA. Provide a read-capable `VERCEL_TOKEN` through the environment. For team-owned projects set `VERCEL_TEAM_ID`. Use `VERCEL_AUTOMATION_BYPASS_SECRET` when deployment protection requires it for Preview.
 
@@ -82,8 +80,8 @@ Before merging a release-bearing PR, verify the Preview deployment for its full 
 node scripts/smoke-web.mjs --deployment <preview-id> --sha <commit-sha> --environment preview --previous-production <prior-production-id> --record <evidence.json>
 ```
 
-The command confirms deployment metadata and checks the language redirect, homepage, docs, assets and 404 responses at the immutable Preview hostname. Link its JSON result to the PR. Record browser evidence for the changed journeys and applicable visual, content and account checks. Use the relevant provider or store for acceptance that depends on email, account state or a guest order. Each result names the revision or environment where it was observed.
+The command confirms deployment metadata and checks the language redirect, landing page, indexing, favicon and retired URLs at the immutable Preview hostname. Link its JSON result to the PR. Record desktop and mobile browser evidence for changes to the landing page. Each result names the revision or environment where it was observed.
 
-After publication, repeat the smoke with the **actual production deployment ID and full SHA**, `--environment production` and `--production-origin <https-origin>`. Production can have a different SHA from Preview. The command checks the assigned production alias before and after the probes. Record the production callback/email checks for an account release and any required store confirmation before enabling a purchase link. [Launch acceptance](../plans/website-v4.en.md#launch-acceptance)
+After publication, repeat the smoke with the **actual production deployment ID and full SHA**, `--environment production` and `--production-origin <https-origin>`. Production can have a different SHA from Preview. The command checks the assigned production alias before and after the probes. Record the result on the release task.
 
-Take the recovery target from the last passing production record. For the first release omit `--previous-production` and record the initial recovery action. For an authorized rollback, restore the previous healthy deployment and probe the production origin using the restored ID and its original SHA. Assess provider settings separately and record their recovery and the outcome. Deployment, promotion and restoration are release-owner operations. A policy requiring validation before production-domain assignment needs its own candidate check. [Vercel rollback](https://vercel.com/docs/instant-rollback)
+Take the recovery target from the last passing production record. For the first release omit `--previous-production` and record the initial recovery action. For an authorized rollback, restore the previous healthy deployment and probe the production origin using the restored ID and its original SHA. Record the recovery outcome and any environment settings that also needed restoration. Deployment, promotion and restoration are release-owner operations. A policy requiring validation before production-domain assignment needs its own candidate check. [Vercel rollback](https://vercel.com/docs/instant-rollback)

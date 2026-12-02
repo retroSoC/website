@@ -13,13 +13,16 @@ const production = {
   ...preview,
   deploymentId: "dpl_last",
   environment: "production",
-  productionOrigin: "https://example.test",
+  productionOrigin: "https://example.test/",
 };
 
 function fixture(
   target,
   { actualCommit = target.commitSha, moved = false, badRoute } = {},
 ) {
+  const origin = target.productionOrigin
+    ? new URL(target.productionOrigin).origin
+    : undefined;
   const calls = [];
   let aliasReads = 0;
   const request = async (input, options) => {
@@ -48,10 +51,7 @@ function fixture(
       });
     }
     assert.equal(options.redirect, "manual");
-    assert.equal(
-      url.origin,
-      target.productionOrigin ?? "https://deployment.vercel.app",
-    );
+    assert.equal(url.origin, origin ?? "https://deployment.vercel.app");
     assert.equal(options.headers?.authorization, undefined);
     assert.equal(
       options.headers?.["x-vercel-protection-bypass"],
@@ -64,55 +64,31 @@ function fixture(
           status: 307,
           headers: { location: "/en" },
         });
-      case "/en":
-        return new Response('RISC-V silicon. href="/en/docs"');
-      case "/en/docs":
+      case "/en": {
+        const canonical = origin
+          ? `<link rel="canonical" href="${origin}/en">`
+          : "";
+        const robots = origin ? "index, follow" : "noindex, nofollow";
         return new Response(
-          "Hardware documentation Choose a chip family Find a publication",
+          `<title>retroSoC</title>${canonical}<meta name="robots" content="${robots}"><main><h1>retroSoC</h1></main>`,
+          { headers: origin ? {} : { "x-robots-tag": "noindex, nofollow" } },
         );
-      case "/en/chips":
-        return new Response("Chip profiles");
-      case "/en/products":
-        return new Response("Development boards");
-      case "/en/downloads":
-        return new Response("Software releases Technical publications");
-      case "/en/tools/retro":
-        return new Response("retro CLI");
-      case "/en/showcase":
-        return new Response("Showcase");
-      case "/en/support":
-        return new Response("Technical support");
-      case "/en/about":
-        return new Response("About retroSoC");
-      case "/en/chips/aster-s1":
-        return new Response("Compatible boards /en/products/field-kit-a2");
-      case "/en/products/field-kit-a2":
-        return target.productionOrigin
-          ? new Response(null, { status: 404 })
-          : new Response("Rev A.2 /en/docs/field-kit-bringup");
-      case "/en/docs/field-kit-bringup":
-        return target.productionOrigin
-          ? new Response(null, { status: 404 })
-          : new Response("AS1-CONTROL");
-      case "/en/showcase/bench-profile-check":
-        return new Response("Field Systems Lab");
-      case "/api/search":
-        return Response.json(
-          target.productionOrigin
-            ? []
-            : [{ url: "/en/downloads#aster-s1-manual" }],
+      }
+      case "/robots.txt":
+        return new Response(
+          origin
+            ? `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml`
+            : "User-agent: *\nDisallow: /",
         );
       case "/sitemap.xml":
-        return new Response("<urlset/>");
-      case "/media/field-kit":
-        if (target.productionOrigin) return new Response(null, { status: 404 });
-        return new Response("board", {
-          headers: { "content-type": "image/webp" },
-        });
-      case "/images/wafer.webp":
+        return new Response(
+          origin
+            ? `<urlset><url><loc>${origin}/en</loc></url></urlset>`
+            : "<urlset/>",
+        );
       case "/favicon.ico":
-        return new Response("image", {
-          headers: { "content-type": "image/webp" },
+        return new Response("icon", {
+          headers: { "content-type": "image/x-icon" },
         });
       default:
         return new Response(null, { status: 404 });
@@ -139,8 +115,7 @@ test("hosted preview smoke binds the probe origin, SHA and previous production d
   assert.equal(report.previousProductionDeploymentId, "dpl_last");
   assert.ok(
     report.checks.some(
-      (check) =>
-        check.path === "/en/docs/field-kit-bringup" && check.status === 200,
+      (check) => check.path === "/en/docs" && check.status === 404,
     ),
   );
   assert.doesNotMatch(JSON.stringify(report), /test-token|test-bypass/);

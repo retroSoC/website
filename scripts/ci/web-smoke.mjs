@@ -2,109 +2,85 @@ import assert from "node:assert/strict";
 
 export async function verifyWeb(
   origin,
-  { request = fetch, headers, checks = [], includeFakeData = false } = {},
+  { request = fetch, headers, checks = [], productionOrigin } = {},
 ) {
-  async function get(path) {
+  async function get(path, status) {
     const response = await request(origin + path, {
       headers,
       redirect: "manual",
       signal: AbortSignal.timeout(10000),
     });
     checks.push({ path, status: response.status });
+    assert.equal(response.status, status, path);
     return response;
   }
 
-  const entry = await get("/");
-  assert.ok(
-    [307, 308].includes(entry.status),
-    "Expected the language redirect",
-  );
+  const entry = await get("/", 307);
   assert.equal(
     new URL(entry.headers.get("location"), origin).href,
     origin + "/en",
   );
 
-  for (const [path, markers] of [
-    ["/en", ["RISC-V silicon.", 'href="/en/docs"']],
-    [
-      "/en/docs",
-      ["Hardware documentation", "Choose a chip family", "Find a publication"],
-    ],
-    ["/en/chips", ["Chip profiles"]],
-    ["/en/products", ["Development boards"]],
-    ["/en/downloads", ["Software releases", "Technical publications"]],
-    ["/en/tools/retro", ["retro CLI"]],
-    ["/en/showcase", ["Showcase"]],
-    ["/en/support", ["Technical support"]],
-    ["/en/about", ["About retroSoC"]],
-    ...(includeFakeData
-      ? [
-          [
-            "/en/chips/aster-s1",
-            ["Compatible boards", "/en/products/field-kit-a2"],
-          ],
-          [
-            "/en/products/field-kit-a2",
-            ["Rev A.2", "/en/docs/field-kit-bringup"],
-          ],
-          ["/en/docs/field-kit-bringup", ["AS1-CONTROL"]],
-          ["/en/showcase/bench-profile-check", ["Field Systems Lab"]],
-        ]
-      : []),
-  ]) {
-    const response = await get(path);
-    assert.equal(response.status, 200, path);
-    const html = await response.text();
-    for (const marker of markers) assert.ok(html.includes(marker), marker);
-    assert.doesNotMatch(
-      html,
-      /fake data|replacement-required|963b5c7ead70dc68551df8fa4aaafaf12fe36c90/i,
+  const home = await get("/en", 200);
+  const html = await home.text();
+  assert.match(html, /<title>retroSoC<\/title>/);
+  assert.match(html, /<h1\b[^>]*>retroSoC<\/h1>/);
+
+  const robots = await (await get("/robots.txt", 200)).text();
+  const sitemap = await (await get("/sitemap.xml", 200)).text();
+  assert.match(sitemap, /<urlset\b/);
+  const urls = Array.from(
+    sitemap.matchAll(/<loc>([^<]+)<\/loc>/g),
+    (match) => match[1],
+  );
+  assert.deepEqual(urls, productionOrigin ? [productionOrigin + "/en"] : []);
+  const robotsHeader = home.headers.get("x-robots-tag") ?? "";
+  if (productionOrigin) {
+    assert.doesNotMatch(robotsHeader, /noindex/i);
+    assert.ok(
+      html.includes('rel="canonical" href="' + productionOrigin + '/en"'),
     );
-    if (!includeFakeData)
-      assert.doesNotMatch(html, /Aster S1|Vesper M2|Field Systems Lab/);
+    assert.match(html, /name="robots" content="index, follow"/);
+    assert.match(robots, /^Allow: \/\s*$/m);
+    assert.ok(robots.includes("Sitemap: " + productionOrigin + "/sitemap.xml"));
+  } else {
+    assert.match(robotsHeader, /noindex/i);
+    assert.match(html, /name="robots" content="noindex, nofollow"/);
+    assert.doesNotMatch(html, /rel="canonical"/);
+    assert.match(robots, /^Disallow: \/\s*$/m);
   }
 
-  const search = await get("/api/search?query=AS1-CONTROL");
-  assert.equal(search.status, 200);
-  const results = await search.json();
-  assert.equal(
-    results.some((result) =>
-      result.url?.startsWith("/en/downloads#aster-s1-manual"),
-    ),
-    includeFakeData,
-  );
-  const sitemap = await get("/sitemap.xml");
-  assert.equal(sitemap.status, 200);
-  assert.doesNotMatch(
-    await sitemap.text(),
-    /field-kit-a2|aster-s1|\/en\/account/,
-  );
+  const icon = await get("/favicon.ico", 200);
+  assert.match(icon.headers.get("content-type") ?? "", /^image\//);
+  assert.ok((await icon.arrayBuffer()).byteLength > 0);
+
   for (const path of [
+    "/en/chips",
+    "/en/chips/aster-s1",
+    "/en/products",
+    "/en/products/field-kit-a2",
+    "/en/docs",
+    "/en/docs/field-kit-bringup",
+    "/en/downloads",
+    "/en/tools/retro",
+    "/en/showcase",
+    "/en/showcase/bench-profile-check",
+    "/en/support",
+    "/en/about",
+    "/en/signup",
+    "/en/login",
+    "/en/forgot-password",
+    "/en/update-password",
+    "/en/account",
+    "/auth/callback",
+    "/api/search",
+    "/resources/retro.mjs",
+    "/media/field-kit",
     "/images/wafer.webp",
-    "/favicon.ico",
-    ...(includeFakeData ? ["/media/field-kit"] : []),
-  ]) {
-    const asset = await get(path);
-    assert.equal(asset.status, 200, path);
-    assert.match(asset.headers.get("content-type") ?? "", /^image\//);
-    assert.ok((await asset.arrayBuffer()).byteLength > 0, path);
-  }
-
-  for (const path of [
-    "/en/chips/missing-profile",
-    "/en/products/missing-board",
-    "/en/showcase/missing-application",
-    ...(!includeFakeData
-      ? [
-          "/en/products/field-kit-a2",
-          "/en/docs/field-kit-bringup",
-          "/resources/retro.mjs",
-          "/media/field-kit",
-        ]
-      : []),
-    "/en/docs/missing-page",
-    "/api/catalog?lang=en&market=us",
+    "/api/catalog",
     "/en/preview/catalog",
-  ])
-    assert.equal((await get(path)).status, 404, path);
+    "/fr",
+  ]) {
+    await get(path, 404);
+  }
 }

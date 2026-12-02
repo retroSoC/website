@@ -23,7 +23,7 @@ Use the [task card format](https://github.com/retroSoC/website/blob/main/docs/en
 
 ## Acceptance and checks
 
-Give the observable pass condition and the environment needed to verify it. Link applicable [website acceptance IDs](https://github.com/retroSoC/website/blob/main/docs/plans/website-v4.en.md#launch-acceptance) or state the engineering assertion. Use the [task design guidance](https://github.com/retroSoC/website/blob/main/AGENTS.md#plan-and-execute-a-change) for the contracts, user states or recovery details this change needs.
+Give the observable pass condition and the environment needed to verify it. Use the [task design guidance](https://github.com/retroSoC/website/blob/main/AGENTS.md#plan-and-execute-a-change) for the contracts, user states or recovery details this change needs.
 
 ## Handoff
 
