@@ -1,34 +1,26 @@
 # Working in retroSoC/website
 
-Keep engineering documents, code comments, issues, commits and pull requests in English. Public localized content uses its intended language. Use the v4 plan and acceptance criteria for delivery scope. The plan contains outstanding deliveries only: remove accepted tasks and keep their history in the merged PR or tracking issue. [README](README.md) · [Technical plan](docs/plans/website-v4.en.md) · [Launch acceptance](docs/plans/website-v4.en.md#launch-acceptance)
+Start with the maintainer's request, the [product and architecture agreements](docs/architecture.md) and the relevant [remaining delivery](docs/plans/website-v4.en.md). Check the current branch, worktrees, local changes and latest available `main`. Preserve local work. Read the code, configuration and tests that own the behavior. Consult the installed Next.js documentation for version-specific APIs and follow the [publishing conventions](docs/architecture.md#publishing-and-visual-design).
 
-The root Next.js application owns public pages and documentation. Consult its installed Next.js documentation for version-specific APIs. Public MDX lives in `content/docs/en`. Keep hardware claims tied to the revision that supports them.
+## Plan and execute a change
 
-Use one short-lived branch per reviewable change. Use a separate worktree for simultaneous edits. Run `pnpm run doctor`, `pnpm verify:fast`, `pnpm test:workflow`, `pnpm build` and `pnpm smoke:web` for application, tooling or dependency changes. Report the exact commands, results, outstanding cases and recovery implications in the PR.
+Record the authorized scope, base, owner and observable acceptance on the existing [PR or issue task card](docs/engineering/agent-workflow.md#task-cards-and-handoffs). Use a short-lived branch per reviewable change, separate worktrees for concurrent edits and one writer per shared interface, lockfile or CI selector. Include enough detail for the writer to implement the change and the reviewer to judge the result.
 
-Record each task in its PR or tracking issue with an owner, authorized actions, a base SHA, write paths and an observable acceptance condition. Assign one writer per shared interface, lockfile or CI selector. Independent read-only checks may run alongside implementation. [Engineering workflow](docs/engineering/agent-workflow.md#task-cards-and-handoffs) · [Verification skill](.agents/skills/verify-website-change/SKILL.md)
+- For a clear, reversible change, state the goal and pass condition and proceed directly.
+- For an ordinary feature, describe the current behavior, requested change, affected paths, relevant data or interfaces, user-visible states and verification on the card. Link a dedicated design for larger or cross-module changes that need a lasting reference.
+- For authentication, permissions, data models, environment boundaries or cross-system changes, establish key contracts, failure behavior and recovery first. Use a bounded investigation for a consequential unknown.
+- Keep unscheduled ideas at the level of direction, constraints and dependencies.
+
+Compare discrepancies with the governing requirement and recorded decisions. Correct superseded plan text, keep an agreed but missing behavior open, or document an authorized design change with its reason, alternatives and impact. Use a short decision note or ADR when the reasoning has lasting value.
+
+Carry clear, authorized work through delivery. Investigate before asking the maintainer to resolve a boundary change needing direction, a significant tradeoff or a missing input that affects correctness. Present the options and their effects.
+
+Use the [verification skill](.agents/skills/verify-website-change/SKILL.md). Record actual commands, revisions, results, remaining evidence and recovery in the handoff. Update affected agreements and [narrow or remove accepted work](docs/plans/website-v4.en.md) as evidence arrives.
 
 ## Merge pull requests in order
 
-After opening a PR for an authorized change, follow it through CI and automatically merge it into `main` once the checks pass. Honor an explicit request to leave a PR in draft, hold it, or hand it off for review.
-
-For changes to public pages, account behavior or runtime configuration, also complete the plan's required Preview and applicable browser, content and account acceptance for the current head before merging. Recheck this evidence after any head update. Hold a release-bearing PR with missing or stale release evidence. Engineering-prose-only changes do not require hosted acceptance.
-
-1. Process the PRs opened for the task or assigned for merging in ascending PR number, unless the maintainer specifies an order. Handle the current PR's repairs and merge before advancing to the next.
-2. Read the latest remote `main` and the current PR head. Bring a behind branch up to date. Wait for the GitHub Actions `PR verification` gate and all other required checks to pass for that head tested against that base.
-3. If the current PR has a conflict or failed check, inspect the failure, repair it within scope and obtain a fresh CI result. Keep later PRs queued. If the repair needs a maintainer decision, report the blocking PR and its evidence.
-4. Immediately before merging, recheck the base, head and required results. If either ref moved, repeat step 2. Squash-merge under branch protection with `gh pr merge <number> --squash --match-head-commit <verified-head>`. Confirm GitHub reports the PR merged into `main` before processing the next one.
-
-Use the [local ordered queue](README.md#ordinary-engineering-prs) to inspect, wait for and resume these checks. The queue validates GitHub checks, not hosted release evidence, and can update a branch head while running. Use its read-only mode for release-bearing PRs, then perform branch synchronization, evidence review and the expected-head merge as separate steps. One coordinating agent owns write actions. A repair agent works in the current PR's worktree and reports the verified repair SHA.
-
-After the batch, fast-forward local `main` and follow the [merged-task cleanup](#finish-a-merged-task) for each completed PR.
+Use the automatic queue for authorized ordinary engineering PRs and honor an explicit draft, hold or review handoff. For public pages, account behavior or runtime configuration, use read-only queue inspection and obtain the applicable current-head Preview and browser/content/account evidence before the protected, expected-head squash. [Ordered PR delivery](docs/engineering/agent-workflow.md#ordered-pr-delivery)
 
 ## Finish a merged task
 
-Use the [merged-task skill](.agents/skills/finish-merged-task/SKILL.md) for the read-only audit and authorized cleanup.
-
-1. Use `gh pr view` to confirm the PR was merged into `main`. Record its final head SHA, branch and merge commit. Fetch and fast-forward local `main`, then verify that the merge commit is an ancestor of it.
-2. Check the remote topic ref with `git ls-remote --heads`. If present, delete only its expected SHA using `git push --force-with-lease=refs/heads/<topic>:<head-sha> origin :refs/heads/<topic>`. Preserve branches with newer work.
-3. From the main checkout, inspect linked task worktrees, including untracked and local-only material. Hand off any remaining work before removing each clean task worktree with `git worktree remove`.
-4. Verify the local topic still points to the final PR head. Delete it with `git branch -d`. After a squash, `git branch -D` is appropriate only for that verified merged branch with no additional work. The helper verifies the same merge and worktree conditions and supplies the expected old SHA when deleting the local ref.
-5. Confirm the topic is absent with `git ls-remote --heads origin refs/heads/<topic>` and `git branch --list <topic>`. Confirm `git worktree list` contains no worktree for the completed task. Report the merge and cleanup together.
+Verify the merge on `main`, preserve newer refs and local material, and report cleanup with the merge. [Cleanup procedure](docs/engineering/agent-workflow.md#merged-task-cleanup) · [Merged-task skill](.agents/skills/finish-merged-task/SKILL.md)
