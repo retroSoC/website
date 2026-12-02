@@ -91,15 +91,10 @@ export function hiddenIndexPaths(path) {
 
 const generatedPaths = new Set([
   "node_modules/",
-  "packages/contracts/node_modules/",
-  "packages/contracts/dist/",
-  "apps/backend/node_modules/",
-  "apps/backend/.medusa/",
-  "apps/storefront/node_modules/",
-  "apps/storefront/.next/",
-  "apps/storefront/.source/",
-  "apps/storefront/next-env.d.ts",
-  "apps/storefront/tsconfig.tsbuildinfo",
+  ".next/",
+  ".source/",
+  "next-env.d.ts",
+  "tsconfig.tsbuildinfo",
 ]);
 
 export function inspectTaskFiles(path) {

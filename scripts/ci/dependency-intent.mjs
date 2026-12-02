@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { isDeepStrictEqual as equal } from "node:util";
 import { parse, parseAllDocuments } from "yaml";
 
-const manifest =
-  /^(?:package\.json|(?:apps\/(?:backend|storefront)|packages\/contracts)\/package\.json)$/;
+// Each dependency edit must also match an importer in the pinned lockfiles.
+const manifest = /^(?:[\w-]+\/)*package\.json$/;
 const actionFile =
   /^\.github\/(?:workflows\/[^/]+\.ya?ml|actions\/[^/]+\/action\.ya?ml)$/;
 const sections = [

@@ -19,7 +19,7 @@ State the outcome and fill in the task boundaries.
 
 ## Acceptance and checks
 
-Give an observable pass condition and the environment needed to verify it. Link the applicable v3 acceptance IDs for website changes. For engineering work, describe the behavior to exercise and the expected result.
+Give an observable pass condition and the environment needed to verify it. Link the applicable v4 acceptance IDs for website changes. For engineering work, describe the behavior to exercise and the expected result.
 
 ## Handoff
 

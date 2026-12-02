@@ -13,7 +13,6 @@ concurrency:
 
 env:
   NEXT_TELEMETRY_DISABLED: "1"
-  MEDUSA_DISABLE_TELEMETRY: "1"
 
 jobs:
   plan:
@@ -48,8 +47,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: workspace
         uses: ./.github/actions/setup-workspace
-        with:
-          docs-only: ${{ needs.plan.outputs.scope == 'docs' }}
       - env:
           SCOPE: ${{ needs.plan.outputs.scope }}
         run: node scripts/verify-change.mjs --job quality --scope "$SCOPE"
@@ -58,9 +55,9 @@ jobs:
         run: node scripts/ci/skill-replays.mjs docs-only
 
   web:
-    name: Storefront build and HTTP smoke
+    name: Website build and HTTP smoke
     needs: plan
-    if: needs.plan.outputs.scope == 'web' || needs.plan.outputs.scope == 'full'
+    if: needs.plan.outputs.scope == 'full'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     outputs:
@@ -73,26 +70,10 @@ jobs:
           SCOPE: ${{ needs.plan.outputs.scope }}
         run: node scripts/verify-change.mjs --job web --scope "$SCOPE"
 
-  backend:
-    name: Backend build and event smoke
-    needs: plan
-    if: needs.plan.outputs.scope == 'backend' || needs.plan.outputs.scope == 'full'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    outputs:
-      install-seconds: ${{ steps.workspace.outputs.install-seconds }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - id: workspace
-        uses: ./.github/actions/setup-workspace
-      - env:
-          SCOPE: ${{ needs.plan.outputs.scope }}
-        run: node scripts/verify-change.mjs --job backend --scope "$SCOPE"
-
   verify:
     name: PR verification
     if: always()
-    needs: [plan, quality, web, backend]
+    needs: [plan, quality, web]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -102,13 +83,11 @@ jobs:
           PLAN_RESULT: ${{ needs.plan.result }}
           QUALITY_RESULT: ${{ needs.quality.result }}
           WEB_RESULT: ${{ needs.web.result }}
-          BACKEND_RESULT: ${{ needs.backend.result }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           QUALITY_INSTALL_SECONDS: ${{ needs.quality.outputs.install-seconds }}
           WEB_INSTALL_SECONDS: ${{ needs.web.outputs.install-seconds }}
-          BACKEND_INSTALL_SECONDS: ${{ needs.backend.outputs.install-seconds }}
           VERIFICATION_FILE: ${{ runner.temp }}/verification.json
         run: node scripts/ci/verification.mjs
       - name: Upload verification evidence

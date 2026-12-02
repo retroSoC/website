@@ -10,23 +10,37 @@
   "packageManager": "pnpm@12.25.1",
   "scripts": {
     "doctor": "pnpm list -r --depth=-1 --json | node scripts/doctor.mjs",
-    "dev:web": "pnpm build:contracts && pnpm --filter @retrosoc/storefront dev",
-    "verify:fast": "pnpm build:contracts && pnpm format:check && pnpm lint && pnpm -r typecheck && pnpm test:unit && node scripts/markdown-links.mjs",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "next typegen && tsc --noEmit",
+    "verify:fast": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:unit && node scripts/markdown-links.mjs",
     "format:check": "prettier --check .",
     "lint": "eslint .",
-    "build": "pnpm -r --workspace-concurrency=1 run build",
     "smoke:web": "node scripts/smoke-web.mjs",
-    "build:contracts": "pnpm --filter @retrosoc/contracts build",
-    "dev": "pnpm build:contracts && node scripts/dev-fixture.mjs",
     "test:unit": "node --test --test-reporter=./scripts/ci/skill-replays.mjs tests/*.test.mjs",
     "test:workflow": "node --test --test-reporter=./scripts/ci/skill-replays.mjs tests/workflow/*.test.mjs",
-    "verify:docs": "prettier --check \"**/*.{md,mdx}\" \".github/ISSUE_TEMPLATE/*\" && node scripts/markdown-links.mjs",
-    "build:web": "pnpm --filter @retrosoc/storefront... run build",
-    "build:backend": "pnpm --filter @retrosoc/backend... run build",
-    "smoke:event": "node scripts/smoke-event.mjs"
+    "verify:docs": "prettier --check \"**/*.{md,mdx}\" \".github/ISSUE_TEMPLATE/*\" && node scripts/markdown-links.mjs"
+  },
+  "dependencies": {
+    "@base-ui/react": "1.9.0",
+    "clsx": "2.1.1",
+    "fumadocs-core": "16.19.8",
+    "fumadocs-mdx": "15.6.4",
+    "fumadocs-ui": "npm:@fumadocs/base-ui@16.19.8",
+    "lucide-react": "1.84.0",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwind-merge": "3.7.1"
   },
   "devDependencies": {
     "@eslint/js": "9.39.4",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/mdx": "2.0.14",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.1",
+    "@types/react-dom": "19.3.0",
     "eslint": "9.39.4",
     "eslint-config-next": "16.4.6",
     "github-slugger": "2.0.0",
@@ -34,11 +48,12 @@
     "prettier": "3.10.1",
     "remark-gfm": "4.0.1",
     "remark-parse": "11.0.0",
+    "shadcn": "4.23.1",
+    "tailwindcss": "4.3.5",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",
     "unified": "11.0.5",
     "unist-util-visit": "5.2.0",
-    "yaml": "2.9.1",
-    "zod-v1-baseline": "npm:zod@4.6.7"
+    "yaml": "2.9.1"
   }
 }

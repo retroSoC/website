@@ -1,7 +1,5 @@
 node_modules/
-packages/*/dist/
 .next/
-.medusa/
 .source/
 *.tsbuildinfo
 .env*

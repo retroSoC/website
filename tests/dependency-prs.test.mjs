@@ -14,6 +14,7 @@ import {
   trustedGate,
   trustedPr,
 } from "../scripts/ci/dependency-github.mjs";
+import { verificationJobs } from "../scripts/ci/verification-record.mjs";
 
 const s = (n) => n.toString(16).padStart(40, "0");
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -29,7 +30,6 @@ const rules = [
     },
   },
 ];
-const fields = ["plan", "quality", "web", "backend"];
 
 function tree(version, extra = "1.0.0", independently = "old") {
   const boot = { lockfileVersion: "9.0", pnpm: "12.25.1" };
@@ -183,7 +183,7 @@ function provider() {
   let main = base,
     head = old,
     merged = false,
-    mode = "historical",
+    mode = "v2",
     clean = true,
     hiddenFile = false,
     failAfterComment = false;
@@ -243,8 +243,9 @@ function provider() {
       conclusion: "success",
     },
   ];
+  const schema = () => (["historical", "v1"].includes(mode) ? 1 : 2);
   const proof = () => ({
-    schemaVersion: 1,
+    schemaVersion: schema(),
     repository,
     pullRequest: 6,
     baseSha: parent.get(head),
@@ -255,10 +256,10 @@ function provider() {
     attempt,
     runUrl: url + "/attempts/" + attempt,
     result: "success",
-    jobs: fields.map((job) => ({
+    jobs: verificationJobs(schema(), "full").map(({ job, selected }) => ({
       job,
       result: "success",
-      selected: true,
+      selected,
       reason: "required",
       installSeconds: null,
     })),
@@ -296,13 +297,10 @@ function provider() {
       return [
         {
           jobs: [
-            "Select checks",
-            "Source checks",
-            "Storefront build and HTTP smoke",
-            "Backend build and event smoke",
+            ...verificationJobs(schema(), "full").map(({ name }) => name),
             "PR verification",
           ].map((name, i) => ({
-            id: i === 4 ? jobId : 10 + i,
+            id: name === "PR verification" ? jobId : 10 + i,
             name,
             status: "completed",
             conclusion: "success",
@@ -335,7 +333,7 @@ function provider() {
     }
     if (args[0] === "run" && args[1] === "view" && last === "--log") {
       if (mode === "unavailable") throw Error("Logs expired");
-      if (mode === "v1" || mode === "expired")
+      if (mode !== "historical")
         return (
           "PR verification\tVerify\t2026-12-01T00:00:00Z VERIFICATION_JSON " +
           JSON.stringify(proof()) +
@@ -462,8 +460,8 @@ test("only the same-repository bot and strict App-scoped required check are trus
   );
 });
 
-test("v1 and historical aggregate records are supplemental and tied to the exact attempt", () => {
-  for (const mode of ["historical", "v1", "expired", "unavailable"]) {
+test("structured and historical aggregate records are tied to the exact attempt", () => {
+  for (const mode of ["historical", "v1", "v2", "expired", "unavailable"]) {
     const f = provider();
     f.setMode(mode);
     const state = f.client.readiness(f.client.inspect(6));

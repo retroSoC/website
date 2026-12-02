@@ -19,26 +19,20 @@ import { nodeDeclarationErrors } from "../scripts/verify-change.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 
-test("the workspace and both application type packages support the pinned Node major", () => {
-  const types = { storefront: "26.6.11", backend: "26.6.11" };
+test("the root application and type package support the pinned Node major", () => {
+  const types = "26.6.11";
   assert.deepEqual(nodeDeclarationErrors("26.14.0", "26.x", types), []);
   assert.match(
     nodeDeclarationErrors("26.14.0", "24.x", types)[0],
     /engines\.node/,
   );
   assert.match(
-    nodeDeclarationErrors("26.14.0", "26.x", {
-      ...types,
-      backend: "24.19.4",
-    })[0],
-    /backend/,
+    nodeDeclarationErrors("26.14.0", "26.x", "24.19.4")[0],
+    /Root @types\/node/,
   );
   assert.match(
-    nodeDeclarationErrors("26.14.0", "26.x", {
-      ...types,
-      storefront: undefined,
-    })[0],
-    /storefront/,
+    nodeDeclarationErrors("26.14.0", "26.x", undefined)[0],
+    /missing/,
   );
 });
 
@@ -66,7 +60,7 @@ test("local planning accounts for all four Git layers and CI uses only the commi
     ).trim();
   git("init", "--quiet", "-b", "main");
   git("config", "core.autocrlf", "false");
-  for (const dir of ["docs", "content/docs/en", "packages/contracts"])
+  for (const dir of ["docs", "content/docs/en", "src/lib"])
     mkdirSync(join(cwd, dir), { recursive: true });
   writeFileSync(join(cwd, "README.md"), "Base\n");
   writeFileSync(join(cwd, "docs/existing.md"), "Initial\n");
@@ -83,7 +77,7 @@ test("local planning accounts for all four Git layers and CI uses only the commi
   appendFileSync(join(cwd, "docs/indexed.md"), "Staged\n");
   git("add", "docs/indexed.md");
   writeFileSync(join(cwd, "docs/indexed.md"), "Initial\n");
-  writeFileSync(join(cwd, "packages/contracts/new.ts"), "export {};\n");
+  writeFileSync(join(cwd, "src/lib/example.ts"), "export {};\n");
   const committed = changedPaths(cwd, base, head);
   assert.deepEqual(committed.paths, ["README.md"]);
   assert.equal(classify(committed.paths), "docs");
@@ -93,7 +87,7 @@ test("local planning accounts for all four Git layers and CI uses only the commi
     "docs/existing.md",
     "docs/indexed.md",
     "docs/renamed.md",
-    "packages/contracts/new.ts",
+    "src/lib/example.ts",
   ]);
   assert.equal(classify(changedPaths(cwd, base).paths), "full");
 });
@@ -143,11 +137,10 @@ test("a failing aggregate still writes the tested revision and every job outcome
     env: {
       ...process.env,
       HEAD_SHA: head,
-      SCOPE: "web",
+      SCOPE: "full",
       PLAN_RESULT: "success",
       QUALITY_RESULT: "success",
       WEB_RESULT: "skipped",
-      BACKEND_RESULT: "skipped",
       GITHUB_STEP_SUMMARY: file,
       VERIFICATION_FILE: artifact,
       BASE_SHA: "b".repeat(40),
@@ -161,14 +154,9 @@ test("a failing aggregate still writes the tested revision and every job outcome
   const recorded = JSON.parse(readFileSync(artifact, "utf8"));
   assert.equal(recorded.result, "failure");
   assert.equal(recorded.testedSha, tested);
-  assert.equal(recorded.jobs.length, 4);
+  assert.equal(recorded.schemaVersion, 2);
+  assert.equal(recorded.jobs.length, 3);
   const summary = readFileSync(file, "utf8");
-  for (const value of [
-    head,
-    tested,
-    "web: expected success",
-    "Outside web scope",
-    "pnpm smoke:web",
-  ])
+  for (const value of [head, tested, "web: expected success", "pnpm smoke:web"])
     assert.ok(summary.includes(value), value);
 });

@@ -1,12 +1,12 @@
 # Working in retroSoC/website
 
-Keep repository content, code comments, issues, commits and pull requests in English. Read the [README](README.md) for current commands. Use the [technical plan](docs/plans/website-v3.en.md) and its [acceptance criteria](docs/plans/website-v3.en.md#launch-acceptance) to define the expected outcome.
+Keep repository content, code comments, issues, commits and pull requests in English. Use the v4 plan and acceptance criteria for delivery scope. [README](README.md) · [Technical plan](docs/plans/website-v4.en.md) · [Launch acceptance](docs/plans/website-v4.en.md#launch-acceptance)
 
-The Next.js storefront owns public pages and documentation. Consult the installed Next.js documentation in the storefront package for version-specific APIs. Public MDX lives in `content/docs/en`. The versioned catalog and event contracts live in `packages/contracts`. Keep fixture data server-side and validate its environment before initialization. Medusa owns commerce code in `apps/backend`. Keep hardware claims tied to the revision that supports them. The [engineering proposal](docs/engineering/agent-workflow-proposal.md) records later integration work.
+The root Next.js application owns public pages and documentation. Consult its installed Next.js documentation for version-specific APIs. Public MDX lives in `content/docs/en`. Keep hardware claims tied to the revision that supports them.
 
-Use one short-lived branch per reviewable change. Use a separate worktree for simultaneous edits. Run `pnpm run doctor`, `pnpm verify:fast`, `pnpm build`, `pnpm smoke:web` and `pnpm smoke:event` for shared contract, bootstrap or dependency changes. Report the exact commands, results, outstanding cases and recovery implications in the PR.
+Use one short-lived branch per reviewable change. Use a separate worktree for simultaneous edits. Run `pnpm run doctor`, `pnpm verify:fast`, `pnpm test:workflow`, `pnpm build` and `pnpm smoke:web` for application, tooling or dependency changes. Report the exact commands, results, outstanding cases and recovery implications in the PR.
 
-Use the [engineering workflow](docs/engineering/agent-workflow.md#task-cards-and-handoffs) to record each task in its PR or tracking issue. Give it an owner, authorized actions, a base SHA, write paths and an observable acceptance condition. Assign one writer per shared contract, lockfile or CI selector. Independent read-only checks may run alongside implementation. Use the [verification skill](.agents/skills/verify-website-change/SKILL.md) to select checks and hand off evidence.
+Record each task in its PR or tracking issue with an owner, authorized actions, a base SHA, write paths and an observable acceptance condition. Assign one writer per shared interface, lockfile or CI selector. Independent read-only checks may run alongside implementation. [Engineering workflow](docs/engineering/agent-workflow.md#task-cards-and-handoffs) · [Verification skill](.agents/skills/verify-website-change/SKILL.md)
 
 ## Merge pull requests in order
 

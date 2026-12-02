@@ -6,8 +6,6 @@ updates:
       interval: weekly
     versioning-strategy: increase
     ignore:
-      # Historical v1 consumer used for compatibility tests.
-      - dependency-name: zod-v1-baseline
       # The dependency matrix records the peer ranges and when to revisit them.
       - dependency-name: eslint
         update-types: ["version-update:semver-major"]
@@ -33,9 +31,6 @@ updates:
           - "@types/react*"
           - eslint-config-next
           - tailwind-merge
-      medusa:
-        patterns:
-          - "@medusajs/*"
   - package-ecosystem: github-actions
     directories:
       - /

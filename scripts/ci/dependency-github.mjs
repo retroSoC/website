@@ -238,7 +238,7 @@ export function githubClient({
           ? `[GitHub Actions run](${gate.url}) · ${gate.reason}.`
           : gate.reason,
         "",
-        "Full dependency verification runs fixture doctor, fast checks, Git workflow tests, both production builds and the HTTP and compiled-event smoke checks. See the linked jobs for their actual outcomes. Hosted deployment has separate evidence.",
+        "See the linked jobs for the checks selected for this revision and their actual outcomes. Hosted deployments have separate evidence.",
         "",
         "The merged-task audit verified main and the topic refs. Recovery uses a revert of this squash with its dependency files and a fresh full verification.",
         "",

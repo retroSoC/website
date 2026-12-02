@@ -6,9 +6,7 @@ import ts from "typescript-eslint";
 export default defineConfig([
   globalIgnores([
     "**/node_modules/**",
-    "packages/*/dist/**",
     "**/.next/**",
-    "**/.medusa/**",
     "**/.source/**",
     "**/next-env.d.ts",
   ]),
@@ -27,12 +25,11 @@ export default defineConfig([
     },
   },
   {
-    files: ["{apps,packages}/**/*.{ts,tsx,mts}"],
+    files: ["src/**/*.{ts,tsx,mts}"],
     extends: [ts.configs.recommended],
   },
   {
-    files: ["apps/storefront/**/*.{ts,tsx,mjs}"],
+    files: ["src/**/*.{ts,tsx,mjs}"],
     extends: [next],
-    settings: { next: { rootDir: "apps/storefront/" } },
   },
 ]);

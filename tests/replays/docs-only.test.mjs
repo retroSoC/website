@@ -66,20 +66,10 @@ test("a README-only worktree verifies real docs and preserves each edit", (t) =>
   });
   git(root, "worktree", "add", "--quiet", "--detach", "--", checkout, head);
   attached = true;
-  runPnpm(
-    checkout,
-    [
-      "--filter",
-      "retrosoc-website",
-      "install",
-      "--frozen-lockfile",
-      "--offline",
-    ],
-    {
-      ...process.env,
-      pnpm_config_store_dir: store,
-    },
-  );
+  runPnpm(checkout, ["install", "--frozen-lockfile", "--offline"], {
+    ...process.env,
+    pnpm_config_store_dir: store,
+  });
 
   const readme = join(checkout, "README.md");
   const original = readFileSync(readme, "utf8");
