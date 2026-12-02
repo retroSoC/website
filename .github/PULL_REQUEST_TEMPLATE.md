@@ -9,7 +9,10 @@ Use this section as the task card for a self-contained change. Link the tracking
 - Current head SHA:
 - Allowed write paths:
 - Shared files and their sole writer:
+- Depends on:
 - Dependencies and affected consumers:
+
+Use the [task card format](../docs/engineering/agent-workflow.md#task-cards-and-handoffs) for the branch, base, write paths and dependencies.
 
 ## Acceptance
 
