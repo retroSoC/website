@@ -13,9 +13,13 @@ State the outcome and fill in the task boundaries.
 - Owner:
 - Authorized actions:
 - Base branch and full SHA:
+- Branch:
 - Allowed write paths:
 - Shared files and their sole writer:
+- Depends on:
 - Dependencies and affected consumers:
+
+Use the [task card format](../../docs/engineering/agent-workflow.md#task-cards-and-handoffs) for the branch, base, write paths and dependencies.
 
 ## Acceptance and checks
 
