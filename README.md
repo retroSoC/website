@@ -50,6 +50,8 @@ For a mixed batch, pass `--dependency-approval <saved-report.json>` with the [de
 
 From a checkout with frozen dependencies, use `node scripts/dependency-prs.mjs <pr...>` for the named batch's read-only JSON report. The [dependency integration skill](.agents/skills/integrate-dependency-prs/SKILL.md) explains how to bind current authorization to the reported transitions, handle a new head, and resume safely. Publish the report or change remote state only with the maintainer's authorization for that batch.
 
+The authorized queue records each dependency PR's admission time in a GitHub comment. After its merge and cleanup are confirmed, the queue updates that comment with the final head, squash commit and verification evidence. Standalone and mixed batches use the same receipt. Resume with the original approval to recover the recorded timestamps after interruptions.
+
 Rehearse the same decision offline with `node scripts/ci/skill-replays.mjs --inspect stale-green`. The [skill replay guide](docs/engineering/agent-workflow.md#replaying-skill-changes) describes named-test verification and fresh-session comparisons.
 
 ## Project documents

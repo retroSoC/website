@@ -368,7 +368,7 @@ test("single-package reports take zero group reads and saved approvals and apply
     diff: () => closed,
     readiness: () => ({ state: "merged", reason: "Verified" }),
     finish() {},
-    handoff() {},
+    receipt() {},
   };
   const prior = (await integrate([12], { client })).approval;
   client.groupObservation = () => {
