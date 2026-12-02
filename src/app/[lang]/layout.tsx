@@ -1,31 +1,27 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { SiteHeader, SiteFooter } from "@/components/site-navigation";
 import "../globals.css";
-
-export const metadata: Metadata = {
-  title: {
-    default: "retroSoC | Open-source RISC-V silicon",
-    template: "%s | retroSoC",
-  },
-  description:
-    "Explore the retroSoC family of open-source RISC-V chips and their technical publications.",
-};
+import "../library.css";
 
 export const dynamicParams = false;
-
 export function generateStaticParams() {
   return [{ lang: "en" }];
 }
-
 export default async function SiteLayout({
   children,
   params,
 }: LayoutProps<"/[lang]">) {
-  const { lang } = await params;
-  if (lang !== "en") notFound();
+  if ((await params).lang !== "en") notFound();
   return (
-    <html lang={lang}>
-      <body>{children}</body>
+    <html lang="en">
+      <body>
+        <a className="skip-link" href="#content-start">
+          Skip to content
+        </a>
+        <SiteHeader />
+        {children}
+        <SiteFooter />
+      </body>
     </html>
   );
 }

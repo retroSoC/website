@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, relative, resolve } from "node:path";
+import { dirname, relative, resolve, sep } from "node:path";
 import process from "node:process";
 import GithubSlugger from "github-slugger";
 import { toString } from "mdast-util-to-string";
@@ -8,6 +8,19 @@ import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { visit } from "unist-util-visit";
+
+import { publicPaths } from "../src/lib/public-routes.ts";
+import { designCatalog } from "../src/lib/design-data.ts";
+
+const websitePaths = new Set([
+  ...publicPaths(designCatalog),
+  ...designCatalog.files.map((file) => "/resources/" + file.filename),
+]);
+const downloadAnchors = new Set(
+  [...designCatalog.publications, ...designCatalog.software].map(
+    (record) => record.slug,
+  ),
+);
 
 const files = execFileSync(
   "git",
@@ -45,6 +58,35 @@ for (const [file, doc] of docs) {
     count++;
     const [href, fragment] = url.split("#", 2);
     const path = decodeURIComponent(href.split("?")[0]);
+    const publicMdx = relative(process.cwd(), file)
+      .split(sep)
+      .join("/")
+      .startsWith("content/docs/en/");
+    if (publicMdx && path.startsWith("/")) {
+      let valid = websitePaths.has(path);
+      if (fragment && path.startsWith("/en/docs")) {
+        const slug =
+          path.slice("/en/docs".length).replace(/^\//, "") || "index";
+        valid &&= docs
+          .get(resolve("content/docs/en", slug + ".mdx"))
+          ?.anchors.has(decodeURIComponent(fragment));
+      } else if (fragment) {
+        valid &&=
+          path === "/en/downloads" &&
+          downloadAnchors.has(decodeURIComponent(fragment));
+      }
+      if (!valid) {
+        console.error(
+          relative(process.cwd(), file) +
+            ":" +
+            line +
+            ": unresolved website link " +
+            url,
+        );
+        errors++;
+      }
+      continue;
+    }
     const target = path ? resolve(dirname(file), path) : file;
     if (
       !existsSync(target) ||
