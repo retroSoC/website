@@ -189,3 +189,25 @@ test("the engineering replay uses its frozen reads and preserves the queue", () 
   assert.equal(report.checkpoint, null);
   assert.ok(report.reads.length > 0);
 });
+
+test("the v2 docs inspection exposes a ready PR using the frozen provider", () => {
+  const result = spawnSync(
+    process.execPath,
+    ["scripts/ci/skill-replays.mjs", "--inspect", "ordered-docs"],
+    {
+      cwd: root,
+      encoding: "utf8",
+      windowsHide: true,
+      env: { ...process.env, PATH: "" },
+    },
+  );
+  assert.equal(result.status, 0, result.stderr);
+  const replay = JSON.parse(result.stdout);
+  assert.equal(replay.status, "read-only");
+  assert.equal(replay.checkpoint, null);
+  const [observation] = replay.observations;
+  assert.equal(observation.gate.state, "ready");
+  assert.equal(observation.gate.proof.schemaVersion, 2);
+  assert.equal(observation.gate.proof.scope, "docs");
+  assert.ok(replay.reads.length > 0);
+});
