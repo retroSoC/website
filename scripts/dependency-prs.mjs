@@ -74,6 +74,7 @@ export async function integrate(
     now = Date.now,
     sleep = delay,
     log = (line) => console.error(line),
+    confirmImmediately = false,
   },
 ) {
   if (
@@ -118,12 +119,16 @@ export async function integrate(
   for (const [i, number] of numbers.entries()) {
     let previous = "";
     let admitted = false;
+    let submitted = false;
+    let confirmed;
+    const processingStarted = now();
+    const startingReads = client.readCount?.();
     for (;;) {
       if (now() >= deadline)
         throw new Error(
           `Timed out at #${number}. Resume with the same approval. Completed: ${completed.map((c) => c.number).join(", ") || "none"}.`,
         );
-      const current = client.inspect(number);
+      const current = client.inspect(number, confirmed);
       checkIntent(originals[i], current);
       if (!admitted && !current.pr.merged) {
         admitted = Boolean(client.receipt(current, "at-head"));
@@ -139,6 +144,14 @@ export async function integrate(
       if (gate.state === "stop")
         throw new Error(status + (gate.url ? " " + gate.url : ""));
       if (gate.state === "merged" && current.pr.merged) {
+        const confirmation =
+          submitted && startingReads !== undefined
+            ? {
+                strategy: confirmImmediately ? "immediate" : "poll",
+                processingToConfirmedMs: now() - processingStarted,
+                githubReadCommands: client.readCount() - startingReads,
+              }
+            : null;
         client.finish(number);
         client.receipt(current, "merged", gate);
         completed.push({
@@ -146,12 +159,22 @@ export async function integrate(
           headSha: current.headSha,
           mergeSha: current.pr.merge_commit_sha,
           run: gate.url,
+          confirmation,
         });
         break;
       }
-      if (gate.state === "ready") {
-        client.merge(current);
-        // GitHub can take a moment to publish the final merge metadata.
+      if (gate.state === "ready" && !submitted) {
+        submitted = Boolean(client.merge(current));
+        if (submitted && confirmImmediately) {
+          try {
+            confirmed = client.confirmMerged(number);
+          } catch {
+            log(
+              `#${number} initial merge confirmation was unavailable. Waiting to recheck.`,
+            );
+          }
+          if (confirmed) continue;
+        }
       }
       await sleep(Math.min(10000, Math.max(0, deadline - now())));
     }
@@ -170,12 +193,13 @@ if (
         apply: { type: "boolean" },
         approval: { type: "string" },
         timeout: { type: "string" },
+        "confirm-merge-immediately": { type: "boolean" },
         help: { type: "boolean", short: "h" },
       },
     });
     if (values.help) {
       console.log(
-        "node scripts/dependency-prs.mjs <pr...> [--approval <saved-report.json>] [--apply] [--timeout <seconds>]\nThe default prints a read-only JSON report. Apply requires current maintainer authorization.",
+        "node scripts/dependency-prs.mjs <pr...> [--approval <saved-report.json>] [--apply] [--timeout <seconds>] [--confirm-merge-immediately]\nThe default prints a read-only JSON report. Apply requires current maintainer authorization.",
       );
     } else {
       if (positionals.some((n) => !/^[1-9]\d*$/.test(n)))
@@ -196,6 +220,7 @@ if (
           approval: saved?.approval,
           apply: values.apply,
           timeout: values.timeout === undefined ? 600 : Number(values.timeout),
+          confirmImmediately: values["confirm-merge-immediately"],
         });
       console.log(
         JSON.stringify(
