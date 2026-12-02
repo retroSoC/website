@@ -20,6 +20,8 @@ Link to published sections and expose account or store actions when available. G
 
 ## Technical content
 
+The current design review uses generated fake data across every data-backed surface, including documentation, software, account and purchasing fixtures. Track ownership and replacement requirements in source and the engineering task. Keep the rendered design free of editorial annotations. Production selection excludes generated records, including direct detail URLs, downloadable assets and search results. Introducing real project data requires maintainer approval.
+
 Keep structured metadata in typed Git records and longer guidance in MDX. Validate required fields, unique IDs and slugs, relationships and URLs before rendering. Use the same records for catalogues, detail pages, comparisons and downloads. Compare supported configurations in a static table. Revisit interactive comparison when the catalogue becomes difficult to use that way.
 
 - Identify chip generation, configuration, status and supported specifications. Link each board revision to its chip profile, compatible resources, images and attribution. Tie technical claims to an approved hardware revision, upstream commit or software release. Distinguish implemented configurations, measured results, design targets and reference examples. A technical editor approves changes to the [pinned hardware sources](../src/lib/resources.ts).

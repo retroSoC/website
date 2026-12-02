@@ -11,6 +11,7 @@
   "scripts": {
     "doctor": "pnpm list -r --depth=-1 --json | node scripts/doctor.mjs",
     "dev": "next dev",
+    "dev:review": "node scripts/design-review.mjs",
     "build": "next build",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
@@ -24,6 +25,8 @@
   },
   "dependencies": {
     "@base-ui/react": "1.9.0",
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.120.0",
     "clsx": "2.1.1",
     "fumadocs-core": "16.19.8",
     "fumadocs-mdx": "15.6.4",

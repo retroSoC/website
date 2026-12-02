@@ -68,8 +68,47 @@ function fixture(
         return new Response('RISC-V silicon. href="/en/docs"');
       case "/en/docs":
         return new Response(
-          "Hardware documentation Choose a chip family publications/README.md",
+          "Hardware documentation Choose a chip family Find a publication",
         );
+      case "/en/chips":
+        return new Response("Chip profiles");
+      case "/en/products":
+        return new Response("Development boards");
+      case "/en/downloads":
+        return new Response("Software releases Technical publications");
+      case "/en/tools/retro":
+        return new Response("retro CLI");
+      case "/en/showcase":
+        return new Response("Showcase");
+      case "/en/support":
+        return new Response("Technical support");
+      case "/en/about":
+        return new Response("About retroSoC");
+      case "/en/chips/aster-s1":
+        return new Response("Compatible boards /en/products/field-kit-a2");
+      case "/en/products/field-kit-a2":
+        return target.productionOrigin
+          ? new Response(null, { status: 404 })
+          : new Response("Rev A.2 /en/docs/field-kit-bringup");
+      case "/en/docs/field-kit-bringup":
+        return target.productionOrigin
+          ? new Response(null, { status: 404 })
+          : new Response("AS1-CONTROL");
+      case "/en/showcase/bench-profile-check":
+        return new Response("Field Systems Lab");
+      case "/api/search":
+        return Response.json(
+          target.productionOrigin
+            ? []
+            : [{ url: "/en/downloads#aster-s1-manual" }],
+        );
+      case "/sitemap.xml":
+        return new Response("<urlset/>");
+      case "/media/field-kit":
+        if (target.productionOrigin) return new Response(null, { status: 404 });
+        return new Response("board", {
+          headers: { "content-type": "image/webp" },
+        });
       case "/images/wafer.webp":
       case "/favicon.ico":
         return new Response("image", {
@@ -98,7 +137,12 @@ test("hosted preview smoke binds the probe origin, SHA and previous production d
   assert.equal(report.commitSha, preview.commitSha);
   assert.equal(report.origin, "https://deployment.vercel.app");
   assert.equal(report.previousProductionDeploymentId, "dpl_last");
-  assert.equal(report.checks.length, 8);
+  assert.ok(
+    report.checks.some(
+      (check) =>
+        check.path === "/en/docs/field-kit-bringup" && check.status === 200,
+    ),
+  );
   assert.doesNotMatch(JSON.stringify(report), /test-token|test-bypass/);
 });
 

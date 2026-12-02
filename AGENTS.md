@@ -4,6 +4,8 @@ Start with the maintainer's request, the [product and architecture agreements](d
 
 ## Plan and execute a change
 
+During the current layout and style review, use generated **fake data for every data-backed surface**. This includes chip profiles, boards, specs, guides, publications, releases, CLI examples, showcases, support destinations, accounts and store fixtures. Keep real retroSoC product data and live customer/provider data out of the preview. Preserve the site's visual identity. Mark the data as fake in source or engineering records and identify its owner and the evidence needed to replace it. Render the ordinary interface without placeholder labels, watermarks or replacement instructions. Use these records in local development, tests and Preview. Exclude them from production pages, search, metadata, sitemaps and purchase destinations. Replace a record only after the maintainer authorizes real content and its source and rights have been reviewed.
+
 Record the authorized scope, base, owner and observable acceptance on the existing [PR or issue task card](docs/engineering/agent-workflow.md#task-cards-and-handoffs). Use a short-lived branch per reviewable change, separate worktrees for concurrent edits and one writer per shared interface, lockfile or CI selector. Include enough detail for the writer to implement the change and the reviewer to judge the result.
 
 - For a clear, reversible change, state the goal and pass condition and proceed directly.
