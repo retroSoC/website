@@ -19,6 +19,8 @@ Edit pages in `src/app` and public documentation in `content/docs/en`. Both publ
 
 Run `pnpm build` to create the production build and `pnpm start` to serve it. In Vercel, select the Next.js framework and the repository root as the Root Directory. Use the repository's Node major and pnpm pin. Account deployment and store setup follow their own release acceptance. [Website technical plan](docs/plans/website-v4.en.md)
 
+Use the deployment smoke command to record the public checks for a specific Preview or production deployment. [Hosted smoke and rollback](docs/engineering/agent-workflow.md#hosted-smoke-and-rollback)
+
 ## Verify a change
 
 Run `node scripts/verify-change.mjs --plan` to see the selected scope, reasons and commands. Run `node scripts/verify-change.mjs` to execute them. Both use the merge base with `origin/main` and include committed, staged, unstaged and untracked changes. Use `--base <ref>` for another base. To inspect a committed PR diff, use `--plan --base <base-sha> --head <head-sha>`. An empty diff selects the full suite. After a dependency mismatch, inspect the reported versions and run the frozen install with the matching tools.
